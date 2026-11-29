@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+﻿from fastapi import FastAPI
 from app.api.produtos import router as produtos_router
 
 app = FastAPI(
