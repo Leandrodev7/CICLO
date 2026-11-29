@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException
-from app.schemas.produto import ProdutoCriacao
+from app.schemas.produto import CadastroValidadoResponse, ProdutoCriacao
 from app.services.produto_service import normalizar_sku
 
 router = APIRouter(
@@ -8,7 +8,7 @@ router = APIRouter(
 )
 
 
-@router.post("/")
+@router.post("/", response_model=CadastroValidadoResponse)
 def cadastrar_produto(produto: ProdutoCriacao):
     try:
         sku_normalizado = normalizar_sku(produto.sku)

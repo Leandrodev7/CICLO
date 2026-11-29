@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 import unittest
 from pathlib import Path
 
@@ -30,6 +30,26 @@ class TestNormalizarSKU(unittest.TestCase):
     def test_rejeita_sku_longo(self):
         with self.assertRaises(ValueError):
             normalizar_sku("A" * 41)
+
+    def test_aceita_tamanho_minimo(self):
+        self.assertEqual(normalizar_sku("ABC"), "ABC")
+
+    def test_aceita_tamanho_maximo(self):
+        self.assertEqual(normalizar_sku("A" * 40), "A" * 40)
+
+    def test_aceita_hifen(self):
+        self.assertEqual(normalizar_sku("FAROL-001-LED"), "FAROL-001-LED")
+
+    def test_aceita_numeros(self):
+        self.assertEqual(normalizar_sku("123456"), "123456")
+
+    def test_rejeita_unicode(self):
+        with self.assertRaises(ValueError):
+            normalizar_sku("FAROLÉ001")
+
+    def test_rejeita_espaco_interno(self):
+        with self.assertRaises(ValueError):
+            normalizar_sku("FAROL 001")
 
 
 if __name__ == "__main__":

@@ -20,3 +20,12 @@ class ProdutoCriacao(ProdutoBase):
 
 class ProdutoResposta(ProdutoBase):
     id: int
+
+
+class ProdutoValidado(ProdutoBase):
+    pass
+
+
+class CadastroValidadoResponse(BaseModel):
+    mensagem: str
+    produto: ProdutoValidado
