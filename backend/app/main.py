@@ -1,4 +1,7 @@
-﻿from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
 from app.api.produtos import router as produtos_router
 
 app = FastAPI(
@@ -8,6 +11,15 @@ app = FastAPI(
 )
 
 app.include_router(produtos_router, prefix="/api")
+
+
+@app.exception_handler(RequestValidationError)
+def tratar_erro_validacao(request: Request, erro: RequestValidationError) -> JSONResponse:
+    detalhes = [
+        {"type": item["type"], "loc": item["loc"], "msg": item["msg"]}
+        for item in erro.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": detalhes})
 
 
 @app.get("/")

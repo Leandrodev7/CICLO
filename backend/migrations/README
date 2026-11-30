@@ -1,0 +1,15 @@
+Migrações Alembic do MACCHINA ENGINE.
+
+Pré-requisitos:
+- PostgreSQL local disponível.
+- Dependências instaladas com `python -m pip install -r requirements.txt`.
+- `backend/.env` criado a partir de `backend/.env.example` e preenchido.
+
+Comandos executados dentro de `backend/`:
+
+- `alembic upgrade head` aplica a migration atual.
+- `alembic downgrade -1` reverte a última migration.
+- `alembic revision -m "descricao"` cria uma nova revisão.
+- `alembic current` mostra a revisão aplicada.
+
+Nenhuma migração foi executada nesta etapa porque não há PostgreSQL local disponível.

@@ -1,7 +1,42 @@
-﻿.venv/
+﻿# Ambiente virtual Python
+.venv/
+venv/
+
+# Cache e bytecode Python
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Credenciais e variaveis de ambiente
 .env
 .env.*
 !.env.example
+
+# Dumps, chaves e arquivos de credenciais
+*.dump
+*.dump.gz
+*.sql.gz
+*.backup
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+
+# Backups e artefatos locais do projeto
+.opencode/backups/
+.opencode/commands/.backup/
+*.bak
+*.tmp
+*.log
+
+# Log de execucao com fragmento de URL de conexao (avaliado individualmente)
+.opencode/sdd/etapa2-execucao-db/test-output.txt
+
+# IDE e sistema operacional
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
