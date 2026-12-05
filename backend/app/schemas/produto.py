@@ -1,5 +1,7 @@
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from datetime import datetime
 from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ProdutoBase(BaseModel):
@@ -23,8 +25,13 @@ class ProdutoCriacao(ProdutoBase):
     pass
 
 
+class ProdutoAtualizacao(ProdutoBase):
+    pass
+
+
 class ProdutoResposta(ProdutoBase):
     id: int
+    ativo: bool = True
 
 
 class ProdutoValidado(ProdutoBase):
@@ -41,3 +48,12 @@ class ListaProdutosResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class HistoricoProdutoResposta(BaseModel):
+    id: int
+    produto_id: int
+    acao: str
+    usuario_id: int
+    criado_em: datetime
+    observacao: Optional[str] = None

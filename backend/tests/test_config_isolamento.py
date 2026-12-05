@@ -1,3 +1,4 @@
+import importlib
 import os
 import sys
 import unittest
@@ -19,9 +20,33 @@ class TestIsolamentoConfiguracao(unittest.TestCase):
 
         self.assertEqual(carregar.call_count, 0)
 
+    def test_load_dotenv_ao_importar_preenche_ambiente_mas_nao_snapshot(self):
+        nome = "MACCHINA_TESTE_DOTENV_SENTINELA"
+        valor = "carregado_pelo_dotenv"
+        ambiente_original = dict(os.environ)
+        load_dotenv_real = modulo_config.load_dotenv
+
+        def carregar_falso():
+            os.environ[nome] = valor
+
+        try:
+            with patch.dict(os.environ, {}, clear=True):
+                with patch(
+                    "dotenv.load_dotenv", side_effect=carregar_falso
+                ) as carregar:
+                    importlib.reload(modulo_config)
+
+                carregar.assert_called_once_with()
+                self.assertEqual(os.environ.get(nome), valor)
+                self.assertNotIn(nome, modulo_config.AMBIENTE_INICIAL)
+        finally:
+            with patch.dict(os.environ, ambiente_original, clear=True):
+                with patch("dotenv.load_dotenv"):
+                    importlib.reload(modulo_config)
+            modulo_config.load_dotenv = load_dotenv_real
+
     def test_ambiente_vazio_nao_e_preenchido_pela_chamada(self):
         with patch.dict(os.environ, {}, clear=True):
-            antes = dict(os.environ)
             configuracao = carregar_configuracao()
             depois = dict(os.environ)
 
@@ -73,8 +98,17 @@ class TestIsolamentoConfiguracao(unittest.TestCase):
         self.assertNotIn("password", mensagem)
         self.assertNotIn("://", mensagem)
 
-    def test_configuracao_normal_carrega_env_na_importacao(self):
-        self.assertTrue(bool(os.environ.get("DATABASE_URL")))
+    def test_carregar_configuracao_nao_altera_o_ambiente(self):
+        variaveis = {
+            "DATABASE_URL": (
+                "postgresql+psycopg://usuario:senha@localhost:5432/estoque"
+            )
+        }
+
+        with patch.dict(os.environ, variaveis, clear=True):
+            antes = dict(os.environ)
+            carregar_configuracao()
+            self.assertEqual(dict(os.environ), antes)
 
 
 if __name__ == "__main__":

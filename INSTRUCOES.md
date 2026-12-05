@@ -30,9 +30,11 @@ Desenvolver um sistema profissional de gerenciamento de estoque para uma loja de
 - Orçamentos não reduzem o estoque.
 - Permissões deverão ser verificadas no backend.
 
-## Estado atual (ETAPA 3)
+## Estado atual (ETAPA 3 + identidade + expansão operacional)
 - Correções e 27 testes da Etapa 1 preservados.
 - API local com `GET /`, `GET /api/health`, `POST /api/produtos/`, `GET /api/produtos/`, `GET /api/produtos/sku/{sku}`, `GET /api/produtos/codigo-barras/{codigo_barras}` e `GET /api/produtos/{produto_id}`.
+- Expansão operacional implementada: referências (`/api/{entidade}`), estoque (`/api/estoque`), veículos (`/api/veiculos`), compatibilidade (`/api/compatibilidade`), orçamentos (`/api/orcamentos`) e usuários (`/api/usuarios`).
+- Frontend estático em HTML, CSS e JavaScript servido em `/app` a partir do diretório `frontend/`.
 - SKU obrigatório, normalizado em maiúsculas, com 3 a 40 caracteres e apenas letras, números e hífen.
 - Código de barras opcional; valor vazio ou apenas espaços é tratado como ausente.
 - IDs opcionais aceitos somente quando positivos.
@@ -44,8 +46,8 @@ Desenvolver um sistema profissional de gerenciamento de estoque para uma loja de
 - Persistência com SQLAlchemy e Alembic; a aplicação usa o repositório SQL e o repositório em memória é usado nos testes de API.
 - Configuração de conexão por `DATABASE_URL` ou variáveis `POSTGRES_*`, sem credenciais no código.
 - `.env.example` criado sem credenciais reais; `.env` protegido por `.gitignore`.
-- Tabelas planejadas: `categorias`, `marcas`, `fabricantes` e `produtos`, com foreign keys, `UNIQUE(sku)`, checks e índices.
-- Migration inicial `0001_cria_tabelas.py` aplicada; banco principal na revisão `0001`.
+- Tabelas iniciais implementadas: `categorias`, `marcas`, `fabricantes` e `produtos`, com foreign keys, `UNIQUE(sku)`, checks e índices.
+- Migrations implementadas: `0001_cria_tabelas.py`, `0002_identidade.py` e `0003_operacoes.py`; `alembic upgrade head` leva o banco à revisão `0003`.
 - Consultas disponíveis: listagem com filtros combináveis por SKU, código de barras, nome, categoria, marca e fabricante.
 - A pesquisa por nome usa `casefold()` em memória e `ILIKE` no SQL; a equivalência é garantida para ASCII/português e pode diferir em outros idiomas.
 - Em caso de códigos de barras repetidos, a consulta exata retorna o registro de menor ID.
@@ -53,7 +55,44 @@ Desenvolver um sistema profissional de gerenciamento de estoque para uma loja de
 - Paginação com `limit` (padrão 20, de 1 a 100) e `offset` (padrão 0); `total` considera os filtros, mas não a paginação.
 - Ordenação permitida somente por `id`, `sku`, `nome`, `criado_em` e `atualizado_em`, nas direções `asc` e `desc`, com desempate por ID.
 - Consultas inexistentes respondem HTTP 404; parâmetros inválidos respondem HTTP 422 padronizado, sem expor valores recebidos.
-- Suíte anterior da Etapa 2: 65 testes aprovados. Após a Etapa 3: 102 testes aprovados e nenhum ignorado.
+- Suíte de testes executada em 2026-12-04: **307 testes OK, 54 ignorados** na suíte padrão (os ignorados são os testes SQL que exigem opt-in e banco isolado); com `MACCHINA_TESTES_BANCO=1` e URL de teste, **307 OK, 0 ignorados**. Evidências registradas na auditoria de 2026-12-04. Nenhum número deve ser declarado sem executar a suíte no ambiente correspondente.
+- Identidade implementada com Argon2id (`argon2-cffi`), sessões opacas armazenadas apenas como hash SHA-256 no banco e revogação em logout/desativação.
+- Todas as rotas de negócio exigem token Bearer e permissão verificada no backend.
+- Não existe cadastro público nem usuário/senha padrão. O primeiro administrador é criado por comando local.
+
+## Identidade, autenticação e permissões
+- Tabelas: `papeis`, `permissoes`, `papel_permissao`, `usuarios` e `sessoes`, criadas pela migration `0002_identidade.py`.
+- Papéis e permissões (17 no total, criadas por `0002` e `0003`):
+  - `administrador`: todas as 17 permissões (`produto:ler/criar/atualizar/excluir`, `referencia:ler/gerenciar`, `estoque:ler/movimentar/conferir`, `veiculo:ler/gerenciar`, `compatibilidade:ler/confirmar/revogar`, `orcamento:ler/gerenciar`, `usuario:gerenciar`).
+  - `operador`: `produto:ler`, `produto:criar`, `produto:atualizar`, `referencia:ler`, `estoque:ler`, `estoque:movimentar`, `veiculo:ler`, `compatibilidade:ler`, `compatibilidade:confirmar`, `orcamento:ler`, `orcamento:gerenciar`.
+- A atribuição de permissões ocorre por papel no banco; a API nunca aceita uma lista de permissões enviada pelo cliente.
+- Endpoints públicos: `GET /`, `GET /api/health` e `POST /api/auth/login`; o frontend estático é servido em `/app`.
+- Endpoints protegidos: `POST /api/auth/logout`, `GET /api/auth/me` e todas as rotas de `/api/produtos/`, `/api/usuarios/`, `/api/{entidade}`, `/api/estoque/`, `/api/veiculos/`, `/api/compatibilidade/` e `/api/orcamentos/`.
+- Login inválido, senha inválida e usuário inativo retornam a mesma resposta `401`. Tentativas abusivas retornam `429`.
+- Tokens expiram em 30 minutos, não são registrados em log e são gravados no banco somente como hash.
+- Usuário desativado não consegue login nem usar sessão já existente; a desativação revoga as sessões do usuário.
+- Último administrador ativo não pode ser desativado nem rebaixado pela API.
+
+### Primeiro administrador
+Dentro de `backend/`, com o banco já migrado:
+
+```bash
+python -m app.cli criar-admin --login administrador
+```
+
+A senha é solicitada duas vezes, nunca recebida como argumento e nunca exibida. Se já existir administrador, o comando recusa a criação.
+
+### Recuperação administrativa
+```bash
+python -m app.cli recuperar-admin --login administrador
+```
+
+O comando existe apenas para um login que já possui o papel `administrador`. Ele define uma nova senha, reativa o usuário e revoga todas as sessões anteriores. Não há recuperação por rota pública.
+
+### Decisões técnicas
+- Argon2id foi escolhido pelo algoritmo moderno e resistente a GPU; a implementação usa biblioteca mantida, sem criptografia própria.
+- Sessões opacas com hash no banco evitam segredo JWT fixo e permitem revogação imediata; não há chave de assinatura no projeto.
+- RLS/multi-tenancy não foi implementado: o modelo atual é de uma única loja, sem identificador de tenant nas entidades. Autorização é feita no servidor por permissões; RLS só faria sentido com separação real de dados por tenant.
 
 ## Banco local: procedimento
 1. PostgreSQL local instalado e em execução, com autorização explícita (concluído na Etapa 2).
@@ -61,24 +100,37 @@ Desenvolver um sistema profissional de gerenciamento de estoque para uma loja de
 3. Copiar `backend/.env.example` para `backend/.env`.
 4. Preencher `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`, ou informar `DATABASE_URL`.
 5. Criar o banco local `macchina_engine` (nome alterável em `.env`).
-6. Executar, dentro de `backend/`: `alembic upgrade head`.
-7. Para os testes de integração, definir `MACCHINA_TEST_DATABASE_URL` apontando para um banco local de teste.
-8. Executar: `python -B -m unittest discover -s tests -p "test_*.py"`.
-9. Nenhum teste está ignorado atualmente; os testes de integração usam exclusivamente `macchina_engine_teste` com a role `macchina_teste`.
+6. Executar, dentro de `backend/`: `alembic upgrade head` (aplica `0001`, `0002` e `0003`).
+7. Criar o primeiro administrador com `python -m app.cli criar-admin --login <login>`.
+8. Para os testes de integração destrutivos, definir **no ambiente** (não no `.env`) `MACCHINA_TESTES_BANCO=1` e `MACCHINA_TEST_DATABASE_URL` apontando para `localhost`, `macchina_engine_teste` e a role `macchina_teste`. Sem as duas variáveis, os testes com `create_all()`/`drop_all()` são ignorados de propósito.
+9. Executar: `python -B -m unittest discover -s tests -p "test_*.py"`.
+10. A contagem de ignorados depende do ambiente: sem o opt-in acima, **54 testes de integração** são ignorados; com ele, a identidade real do banco é validada antes de qualquer escrita. Nenhum número de aprovados deve ser declarado sem executar a suíte naquele ambiente.
+11. O opt-in é lido de um snapshot do ambiente capturado antes de `load_dotenv()`; variáveis colocadas no `.env` não habilitam os testes destrutivos.
+12. Após a suíte destrutiva, as tabelas são removidas, mas `alembic_version` permanece em `head`; um `upgrade head` sozinho não recria o schema. Para restaurar **somente o banco isolado**, execute no PostgreSQL local: `DROP SCHEMA public CASCADE; CREATE SCHEMA public; ALTER SCHEMA public OWNER TO macchina_teste;` e, em seguida, `alembic upgrade head`.
 
-## Ainda planejado
-- Cadastro das entidades de referência `categorias`, `marcas` e `fabricantes` antes de usar IDs em produtos.
-- Atualização e exclusão de produtos (criação e consulta já disponíveis).
-- Frontend em HTML, CSS e JavaScript (diretório `frontend/` vazio).
-- Controle de acesso por perfil, com permissões verificadas no backend.
-- Compatibilidade veicular confirmada, movimentações de estoque com operação e motivo e orçamentos que não reduzem estoque.
-- Documentação técnica adicional em `docs/` (diretório vazio).
+## Limitações conhecidas
+- A comparação estática modelo ↔ migration cobre tipo, nulabilidade, defaults, constraints e índices, mas não substitui validação de banco.
+- `onupdate=func.now()` em `atualizado_em` é comportamento ORM do SQLAlchemy: não gera `ON UPDATE` no DDL e, portanto, não exige alteração de migration. O `server_default=func.now()` está presente na migration `0001`.
+- O limitador de tentativas é em memória, por processo. Em múltiplas instâncias, deve ser trocado por um contador compartilhado.
+- Não há renovação automática de token: após 30 minutos é necessário novo login.
+- Não há RLS/multi-tenancy; a decisão está documentada acima.
+
+## Expansão operacional implementada
+- Referências: CRUD de `categorias`, `marcas`, `fabricantes` e `fornecedores` em `/api/{entidade}`, com desativação/reativação e histórico.
+- Produtos: criação e consulta já existentes, acrescidas de atualização, exclusão por desativação auditada, reativação e histórico.
+- Estoque: saldo por produto, movimentações com operação e motivo, conferência e resumo, com idempotência e bloqueio `FOR UPDATE`.
+- Veículos: CRUD, desativação/reativação e histórico.
+- Compatibilidade veicular: confirmação e revogação com histórico, sem presunção de compatibilidade.
+- Orçamentos: criação em rascunho, itens, versões imutáveis, transições de status, histórico e exclusão; orçamentos não reduzem o estoque.
+- Frontend: `frontend/index.html`, `frontend/styles.css` e `frontend/app.js`, servido em `/app`, com token mantido apenas em memória.
+- Documentação: design técnico em `docs/superpowers/specs/2026-12-02-macchina-engine-conclusao-design.md`.
+- Migration `0003_operacoes.py`: 13 tabelas novas, 14 triggers append-only (bloqueio de UPDATE/DELETE/TRUNCATE nos históricos) e ampliação das permissões.
 
 ## Ambiente e pendências
 - PostgreSQL local: instalado, com `macchina_engine` para a aplicação e `macchina_engine_teste` para os testes.
-- Migrações: `0001_cria_tabelas.py` aplicada; a Etapa 3 não alterou schema, índices nem constraints.
-- Autenticação e autorização: nenhuma implementada.
-- Atualização e exclusão de produtos, estoque, orçamentos e compatibilidade veicular: nenhuma regra implementada.
+- Migrações: `0001_cria_tabelas.py`, `0002_identidade.py` e `0003_operacoes.py`.
+- Autenticação e autorização: implementadas; primeiro administrador criado somente por CLI local.
+- Atualização e exclusão de produtos, estoque, orçamentos e compatibilidade veicular: implementados e cobertos por testes; a suíte registra 307 OK com 54 ignorados na execução padrão e 307 OK com opt-in de banco.
 
 ## Orientação para ferramentas de IA
 - Usar modo de análise para diagnósticos; alterações somente em etapas autorizadas.

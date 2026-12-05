@@ -5,6 +5,9 @@ from urllib.parse import quote
 
 from dotenv import load_dotenv
 
+# Capturado antes de load_dotenv(): representa apenas o ambiente de execucao.
+AMBIENTE_INICIAL = dict(os.environ)
+
 load_dotenv()
 
 

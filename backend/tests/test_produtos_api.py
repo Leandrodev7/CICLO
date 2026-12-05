@@ -1,15 +1,19 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient
-from app.api.deps import obter_repositorio
+from app.api.deps import exigir_produto_criar, obter_repositorio
 from app.main import app
 from app.repositories.produto_repository import (
     ProdutoReferenciaInvalidaError,
     RepositorioProdutoEmMemoria,
+)
+from app.repositories.referencia_repository import (
+    RepositorioReferenciaEmMemoria,
 )
 
 
@@ -20,7 +24,15 @@ class TestCadastroProdutoAPI(unittest.TestCase):
 
     def setUp(self):
         self.repositorio = RepositorioProdutoEmMemoria()
+        self.referencias = RepositorioReferenciaEmMemoria(
+            produtos=self.repositorio
+        )
         app.dependency_overrides[obter_repositorio] = lambda: self.repositorio
+        app.dependency_overrides[exigir_produto_criar] = lambda: {
+            "id": 1,
+            "login": "operador",
+            "permissoes": {"produto:ler", "produto:criar"},
+        }
 
     def tearDown(self):
         app.dependency_overrides.clear()
@@ -31,7 +43,7 @@ class TestCadastroProdutoAPI(unittest.TestCase):
         self.assertIsInstance(detalhes, list)
         self.assertTrue(detalhes)
         for item in detalhes:
-            self.assertTrue({"type", "loc", "msg"}.issubset(item))
+            self.assertEqual(set(item), {"type", "loc", "msg"})
             self.assertNotIn("input", item)
 
     def assert_erro_409_padronizado(self, resposta):
@@ -40,7 +52,7 @@ class TestCadastroProdutoAPI(unittest.TestCase):
         self.assertIsInstance(detalhes, list)
         self.assertTrue(detalhes)
         for item in detalhes:
-            self.assertTrue({"type", "loc", "msg"}.issubset(item))
+            self.assertEqual(set(item), {"type", "loc", "msg"})
             self.assertNotIn("input", item)
 
     def test_produto_fica_persistido_no_repositorio(self):
@@ -63,7 +75,7 @@ class TestCadastroProdutoAPI(unittest.TestCase):
     def test_rejeita_sku_duplicado_com_409(self):
         corpo = {
             "nome": "Farol dianteiro",
-            "sku": "FAROL-001"
+            "sku": "SENTINELA-001"
         }
 
         primeira = client.post("/api/produtos/", json=corpo)
@@ -79,7 +91,7 @@ class TestCadastroProdutoAPI(unittest.TestCase):
 
     def test_referencia_invalida_retorna_422_padronizado(self):
         class RepositorioComReferenciaInvalida:
-            def criar(self, dados):
+            def criar(self, dados, usuario_id=None):
                 raise ProdutoReferenciaInvalidaError("categoria_id")
 
         app.dependency_overrides[obter_repositorio] = (
@@ -101,6 +113,53 @@ class TestCadastroProdutoAPI(unittest.TestCase):
             ["body", "categoria_id"]
         )
         self.assertNotIn("input", resposta.text)
+
+    def test_referencia_inativa_retorna_422_padronizado(self):
+        categoria = self.referencias.criar(
+            "categorias", "Categoria", 1
+        )
+        self.referencias.desativar(
+            "categorias", categoria["id"], "Categoria sem uso", 1
+        )
+
+        resposta = client.post(
+            "/api/produtos/",
+            json={
+                "nome": "Farol dianteiro",
+                "sku": "FAROL-001",
+                "categoria_id": categoria["id"],
+            }
+        )
+
+        self.assert_erro_422_padronizado(resposta)
+        detalhe = resposta.json()["detail"][0]
+        self.assertEqual(detalhe["loc"], ["body", "categoria_id"])
+        self.assertEqual(detalhe["msg"], "Referência inativa.")
+
+    def test_codigo_barras_duplicado_retorna_409_padronizado(self):
+        primeira = client.post(
+            "/api/produtos/",
+            json={
+                "nome": "Farol dianteiro",
+                "sku": "FAROL-001",
+                "codigo_barras": "789123",
+            }
+        )
+        segunda = client.post(
+            "/api/produtos/",
+            json={
+                "nome": "Farol traseiro",
+                "sku": "FAROL-002",
+                "codigo_barras": "789123",
+            }
+        )
+
+        self.assertEqual(primeira.status_code, 201)
+        self.assert_erro_409_padronizado(segunda)
+        detalhe = segunda.json()["detail"][0]
+        self.assertEqual(detalhe["loc"], ["body", "codigo_barras"])
+        self.assertEqual(detalhe["msg"], "Código de barras já cadastrado.")
+        self.assertNotIn("789123", segunda.text)
 
     def test_cadastra_produto_com_sku_valido(self):
         resposta = client.post(
@@ -191,22 +250,26 @@ class TestCadastroProdutoAPI(unittest.TestCase):
         self.assert_erro_422_padronizado(resposta)
 
     def test_aceita_ids_positivos(self):
+        categoria = self.referencias.criar("categorias", "Categoria", 1)
+        marca = self.referencias.criar("marcas", "Marca", 1)
+        fabricante = self.referencias.criar("fabricantes", "Fabricante", 1)
+
         resposta = client.post(
             "/api/produtos/",
             json={
                 "nome": "Farol dianteiro",
                 "sku": "FAROL-001",
-                "categoria_id": 1,
-                "marca_id": 2,
-                "fabricante_id": 3
+                "categoria_id": categoria["id"],
+                "marca_id": marca["id"],
+                "fabricante_id": fabricante["id"]
             }
         )
 
         self.assertEqual(resposta.status_code, 201)
         produto = resposta.json()["produto"]
-        self.assertEqual(produto["categoria_id"], 1)
-        self.assertEqual(produto["marca_id"], 2)
-        self.assertEqual(produto["fabricante_id"], 3)
+        self.assertEqual(produto["categoria_id"], categoria["id"])
+        self.assertEqual(produto["marca_id"], marca["id"])
+        self.assertEqual(produto["fabricante_id"], fabricante["id"])
 
     def test_codigo_barras_vazio_e_tratado_como_ausente(self):
         resposta = client.post(
@@ -263,6 +326,10 @@ class TestCadastroProdutoAPI(unittest.TestCase):
         )
 
     def test_campos_opcionais_sao_preservados(self):
+        categoria = self.referencias.criar("categorias", "Categoria", 1)
+        marca = self.referencias.criar("marcas", "Marca", 1)
+        fabricante = self.referencias.criar("fabricantes", "Fabricante", 1)
+
         resposta = client.post(
             "/api/produtos/",
             json={
@@ -270,9 +337,9 @@ class TestCadastroProdutoAPI(unittest.TestCase):
                 "sku": "farol-001",
                 "descricao": " Farol LED ",
                 "codigo_barras": "789123",
-                "categoria_id": 7,
-                "marca_id": 8,
-                "fabricante_id": 9
+                "categoria_id": categoria["id"],
+                "marca_id": marca["id"],
+                "fabricante_id": fabricante["id"]
             }
         )
 
@@ -281,9 +348,9 @@ class TestCadastroProdutoAPI(unittest.TestCase):
         self.assertEqual(produto["sku"], "FAROL-001")
         self.assertEqual(produto["descricao"], "Farol LED")
         self.assertEqual(produto["codigo_barras"], "789123")
-        self.assertEqual(produto["categoria_id"], 7)
-        self.assertEqual(produto["marca_id"], 8)
-        self.assertEqual(produto["fabricante_id"], 9)
+        self.assertEqual(produto["categoria_id"], categoria["id"])
+        self.assertEqual(produto["marca_id"], marca["id"])
+        self.assertEqual(produto["fabricante_id"], fabricante["id"])
 
     def test_erro_422_nao_expoe_valores_recebidos(self):
         resposta = client.post(
@@ -298,6 +365,19 @@ class TestCadastroProdutoAPI(unittest.TestCase):
         self.assert_erro_422_padronizado(resposta)
         self.assertNotIn("SENTINELA", resposta.text)
         self.assertNotIn("SEGREDO-NAO-EXPOR", resposta.text)
+
+
+class TestDependenciaRepositorio(unittest.TestCase):
+
+    def test_dependencia_indisponivel_falha_com_mensagem_segura(self):
+        with patch.dict(sys.modules, {"app.repositories.produto_sql": None}):
+            with self.assertRaises(RuntimeError) as contexto:
+                next(obter_repositorio())
+
+        mensagem = str(contexto.exception).lower()
+        self.assertIn("depend", mensagem)
+        self.assertNotIn("traceback", mensagem)
+        self.assertNotIn("postgresql", mensagem)
 
 
 class TestRotasBasicas(unittest.TestCase):

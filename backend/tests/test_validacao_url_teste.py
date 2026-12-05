@@ -109,6 +109,51 @@ class TestValidacaoUrlDeTeste(unittest.TestCase):
         with self.assertRaises(UrlTesteInvalidaError):
             validar_url_de_teste(url, dev)
 
+    def test_url_com_parametros_de_consulta_e_rejeitada(self):
+        url = (
+            "postgresql+psycopg://macchina:senha@localhost:5433/"
+            "macchina_engine_teste?host=servidor.remote"
+        )
+
+        with self.assertRaises(UrlTesteInvalidaError):
+            validar_url_de_teste(url, self.url_dev)
+
+    def test_url_com_params_no_caminho_e_rejeitada(self):
+        url = (
+            "postgresql+psycopg://macchina:senha@localhost:5433/"
+            "macchina_engine_teste;host=servidor.remote"
+        )
+
+        with self.assertRaises(UrlTesteInvalidaError):
+            validar_url_de_teste(url, self.url_dev)
+
+    def test_url_com_barras_duplicadas_no_caminho_e_rejeitada(self):
+        url = (
+            "postgresql+psycopg://macchina:senha@localhost:5433/"
+            "//macchina_engine_teste"
+        )
+
+        with self.assertRaises(UrlTesteInvalidaError):
+            validar_url_de_teste(url, self.url_dev)
+
+    def test_url_sem_usuario_e_rejeitada(self):
+        url = (
+            "postgresql+psycopg://:senha@localhost:5433/"
+            "macchina_engine_teste"
+        )
+
+        with self.assertRaises(UrlTesteInvalidaError):
+            validar_url_de_teste(url, self.url_dev)
+
+    def test_driver_incorreto_e_rejeitado(self):
+        url = (
+            "postgresql://macchina:senha@localhost:5433/"
+            "macchina_engine_teste"
+        )
+
+        with self.assertRaises(UrlTesteInvalidaError):
+            validar_url_de_teste(url, self.url_dev)
+
 
 if __name__ == "__main__":
     unittest.main()

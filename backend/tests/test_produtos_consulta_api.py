@@ -6,12 +6,17 @@ from urllib.parse import quote
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient
-from app.api.deps import obter_repositorio
+from app.api.deps import exigir_produto_criar, exigir_produto_ler, obter_repositorio
 from app.main import app
 from app.repositories.produto_repository import RepositorioProdutoEmMemoria
 
 
 client = TestClient(app)
+
+
+class _ReferenciasAtivas:
+    def buscar(self, entidade, registro_id):
+        return {"id": registro_id, "ativo": True}
 
 
 def _produto(
@@ -53,10 +58,19 @@ class TestConsultaProdutosAPI(unittest.TestCase):
         app.dependency_overrides.clear()
 
     def usar_repositorio(self, produtos):
-        self.repositorio = RepositorioProdutoEmMemoria()
+        self.repositorio = RepositorioProdutoEmMemoria(
+            referencias=_ReferenciasAtivas()
+        )
         for produto in produtos:
             self.repositorio.criar(produto)
         app.dependency_overrides[obter_repositorio] = lambda: self.repositorio
+        usuario = {
+            "id": 1,
+            "login": "operador",
+            "permissoes": {"produto:ler", "produto:criar"},
+        }
+        app.dependency_overrides[exigir_produto_ler] = lambda: usuario
+        app.dependency_overrides[exigir_produto_criar] = lambda: usuario
 
     def assert_erro_padronizado(self, resposta, status, loc=None):
         self.assertEqual(resposta.status_code, status)
@@ -64,7 +78,7 @@ class TestConsultaProdutosAPI(unittest.TestCase):
         self.assertIsInstance(detalhes, list)
         self.assertTrue(detalhes)
         for item in detalhes:
-            self.assertTrue({"type", "loc", "msg"}.issubset(item))
+            self.assertEqual(set(item), {"type", "loc", "msg"})
             self.assertNotIn("input", item)
         if loc is not None:
             self.assertEqual(detalhes[0]["loc"], loc)
@@ -99,6 +113,36 @@ class TestConsultaProdutosAPI(unittest.TestCase):
         self.assertEqual(dados["total"], 7)
         self.assertEqual(dados["limit"], 2)
         self.assertEqual(dados["offset"], 2)
+
+    def test_paginacao_nos_limites_e_offset_alem_do_total(self):
+        casos = (
+            ("limit=1", 1, 7),
+            ("limit=100", 7, 7),
+            ("offset=100", 0, 7),
+        )
+        for consulta, quantidade, total in casos:
+            with self.subTest(consulta=consulta):
+                resposta = client.get(f"/api/produtos/?{consulta}")
+                self.assertEqual(resposta.status_code, 200)
+                dados = resposta.json()
+                self.assertEqual(len(dados["itens"]), quantidade)
+                self.assertEqual(dados["total"], total)
+
+    def test_resposta_de_consulta_nao_expoe_timestamps(self):
+        respostas = (
+            client.get("/api/produtos/"),
+            client.get("/api/produtos/1"),
+            client.get("/api/produtos/sku/FAROL-001"),
+            client.get("/api/produtos/codigo-barras/789001"),
+        )
+        for indice, resposta in enumerate(respostas):
+            with self.subTest(resposta=indice):
+                self.assertEqual(resposta.status_code, 200)
+                corpo = resposta.json()
+                itens = corpo["itens"] if "itens" in corpo else [corpo]
+                for item in itens:
+                    self.assertNotIn("criado_em", item)
+                    self.assertNotIn("atualizado_em", item)
 
     def test_parametros_de_paginacao_invalidos_retornam_422(self):
         for consulta in ("limit=0", "limit=101", "offset=-1"):

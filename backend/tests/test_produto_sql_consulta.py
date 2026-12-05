@@ -7,19 +7,27 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.config import carregar_configuracao
 from app.repositories.produto_repository import (
     FiltrosProduto,
+    ProdutoCodigoBarrasDuplicadoError,
     RepositorioProdutoEmMemoria,
 )
 from tests.test_produto_sql import (
     TEM_PSYCOPG,
     TEM_SQLALCHEMY,
+    TESTES_BANCO_HABILITADOS,
     URL_TESTE,
     validar_url_de_teste,
 )
 
-TEM_BANCO = TEM_SQLALCHEMY and TEM_PSYCOPG and bool(URL_TESTE)
+TEM_BANCO = (
+    TEM_SQLALCHEMY
+    and TEM_PSYCOPG
+    and bool(URL_TESTE)
+    and TESTES_BANCO_HABILITADOS
+)
 MOTIVO_PENDENTE = (
-    "Requer SQLAlchemy, psycopg e MACCHINA_TEST_DATABASE_URL apontando "
-    "para o banco de testes macchina_engine_teste."
+    "Requer SQLAlchemy, psycopg, MACCHINA_TEST_DATABASE_URL e "
+    "MACCHINA_TESTES_BANCO=1 no ambiente, apontando para o banco de testes "
+    "macchina_engine_teste."
 )
 
 CAMPOS_COMPARAVEIS = (
@@ -32,6 +40,17 @@ CAMPOS_COMPARAVEIS = (
     "marca_id",
     "fabricante_id",
 )
+
+
+class _ReferenciasAtivas:
+    """Stub de referências para isolar a paridade de consulta."""
+
+    def buscar(self, entidade: str, registro_id: int):
+        return {"id": registro_id, "ativo": True}
+
+
+def _repositorio_memoria() -> RepositorioProdutoEmMemoria:
+    return RepositorioProdutoEmMemoria(referencias=_ReferenciasAtivas())
 
 PRODUTOS = (
     {
@@ -101,7 +120,7 @@ PRODUTOS = (
 
 
 if TEM_SQLALCHEMY:
-    from sqlalchemy import create_engine, func, select, text
+    from sqlalchemy import create_engine, func, select
     from sqlalchemy.orm import Session
 
     from app.db.base import Base
@@ -115,25 +134,12 @@ class TestConsultaProdutoSQL(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        from tests.test_produto_sql import validar_identidade_banco
+
         cls.url_teste_validada = validar_url_de_teste(
             URL_TESTE, carregar_configuracao().url or ""
         )
-        engine = create_engine(cls.url_teste_validada)
-        try:
-            with engine.connect() as conexao:
-                identidade = tuple(
-                    conexao.execute(
-                        text("SELECT current_user, current_database()")
-                    ).one()
-                )
-        finally:
-            engine.dispose()
-
-        if identidade != ("macchina_teste", "macchina_engine_teste"):
-            raise RuntimeError(
-                "Identidade do banco de testes não corresponde; "
-                "nenhuma operação de escrita foi executada."
-            )
+        validar_identidade_banco(cls.url_teste_validada)
 
     def setUp(self):
         self.engine = create_engine(self.url_teste_validada)
@@ -161,15 +167,19 @@ class TestConsultaProdutoSQL(unittest.TestCase):
     def Skus(self, registros):
         return [registro["sku"] for registro in registros]
 
-    def test_metodos_de_consulta_estao_disponiveis(self):
-        for nome in (
-            "buscar_por_id",
-            "buscar_por_codigo_barras",
-            "listar",
-            "contar",
-        ):
-            with self.subTest(metodo=nome):
-                self.assertTrue(callable(getattr(self.repositorio, nome, None)))
+    def test_metodos_de_consulta_retornam_resultados(self):
+        self.assertEqual(
+            self.repositorio.buscar_por_id(1)["sku"], "FAROL-001"
+        )
+        self.assertEqual(
+            self.repositorio.buscar_por_codigo_barras("789001")["sku"],
+            "FAROL-001",
+        )
+        self.assertEqual(
+            self.Skus(self.repositorio.listar(FiltrosProduto(limit=1))),
+            ["FAROL-001"],
+        )
+        self.assertEqual(self.repositorio.contar(FiltrosProduto()), 7)
 
     def test_buscar_por_id_existente_e_inexistente(self):
         encontrado = self.repositorio.buscar_por_id(2)
@@ -193,7 +203,7 @@ class TestConsultaProdutoSQL(unittest.TestCase):
                     self.repositorio.buscar_por_codigo_barras(valor)
                 )
 
-    def test_codigo_barras_repetido_retorna_menor_id(self):
+    def test_codigo_barras_repetido_e_rejeitado(self):
         base = {
             "nome": "Duplicado barras",
             "codigo_barras": "789999",
@@ -202,21 +212,14 @@ class TestConsultaProdutoSQL(unittest.TestCase):
             "marca_id": None,
             "fabricante_id": None,
         }
-        self.repositorio.criar({**base, "sku": "BARRAS-002"})
         self.repositorio.criar({**base, "sku": "BARRAS-001"})
+        with self.assertRaises(ProdutoCodigoBarrasDuplicadoError):
+            self.repositorio.criar({**base, "sku": "BARRAS-002"})
 
-        em_memoria = RepositorioProdutoEmMemoria()
-        for dados in PRODUTOS:
-            em_memoria.criar(dict(dados))
-        em_memoria.criar({**base, "sku": "BARRAS-002"})
+        em_memoria = _repositorio_memoria()
         em_memoria.criar({**base, "sku": "BARRAS-001"})
-
-        encontrado = self.repositorio.buscar_por_codigo_barras("789999")
-        esperado = em_memoria.buscar_por_codigo_barras("789999")
-
-        self.assertEqual(encontrado["id"], 8)
-        self.assertEqual(encontrado["sku"], "BARRAS-002")
-        self.assertEqual(encontrado["sku"], esperado["sku"])
+        with self.assertRaises(ProdutoCodigoBarrasDuplicadoError):
+            em_memoria.criar({**base, "sku": "BARRAS-002"})
 
     def test_listar_pagina_e_total_ignora_paginacao(self):
         filtros = FiltrosProduto(limit=2, offset=2)
@@ -314,7 +317,7 @@ class TestConsultaProdutoSQL(unittest.TestCase):
         self.assertEqual(self.Skus(itens)[0], "DUP-001")
 
     def test_paridade_memoria_sql(self):
-        em_memoria = RepositorioProdutoEmMemoria()
+        em_memoria = _repositorio_memoria()
         for dados in PRODUTOS:
             em_memoria.criar(dict(dados))
 

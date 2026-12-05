@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Sistema de gestão para loja de autopeças: catálogo, estoque, compatibilidade de veículos e orçamentos.">
+  <title>MACCHINA ENGINE</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <section id="tela-login" class="tela-login" aria-labelledby="titulo-login">
+    <div class="tela-login__marca">
+      <span class="marca__nome">MACCHINA</span>
+      <span class="marca__descritor">ENGINE · autopeças</span>
+      <p class="tela-login__texto">Controle de catálogo, estoque, compatibilidade e orçamentos da loja.</p>
+    </div>
+    <form id="form-login" class="painel tela-login__form" novalidate>
+      <h1 id="titulo-login">Entrar</h1>
+      <p class="texto-auxiliar">Acesso restrito à operação da loja.</p>
+      <div class="campo">
+        <label for="login-usuario">Usuário</label>
+        <input id="login-usuario" name="login" type="text" autocomplete="username" required minlength="3" maxlength="80">
+      </div>
+      <div class="campo">
+        <label for="login-senha">Senha</label>
+        <input id="login-senha" name="senha" type="password" autocomplete="current-password" required maxlength="128">
+      </div>
+      <button id="botao-login" class="botao botao--principal" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <div id="aplicacao" hidden>
+    <header class="topo">
+      <div class="marca">
+        <span class="marca__nome">MACCHINA</span>
+        <span class="marca__descritor">ENGINE · autopeças</span>
+      </div>
+      <div class="sessao">
+        <span id="sessao-usuario" class="sessao__usuario"></span>
+        <button id="botao-sair" class="botao botao--texto" type="button">Sair</button>
+      </div>
+    </header>
+    <div class="corpo">
+      <nav id="navegacao" class="navegacao" aria-label="Seções do sistema"></nav>
+      <main id="conteudo" class="conteudo" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <div id="mensagens" class="mensagens" aria-live="polite" role="status"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>

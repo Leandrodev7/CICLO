@@ -1,7 +1,6 @@
 import os
 import sys
 import unittest
-from configparser import ConfigParser
 from pathlib import Path
 from unittest.mock import patch
 
@@ -33,16 +32,23 @@ class TestUrlParaMigracao(unittest.TestCase):
         self.assertNotIn("senha", mensagem)
         self.assertNotIn("password", mensagem)
 
-    def test_configparser_antigo_rejeita_url_com_percentual(self):
-        url = (
-            "postgresql+psycopg://macchina:p%40ss@localhost:5432/"
-            "macchina_engine"
-        )
-        config = ConfigParser({"here": ""})
-        config.add_section("alembic")
+    def test_url_montada_preserva_senha_com_caracter_especial(self):
+        variaveis = {
+            "POSTGRES_HOST": "localhost",
+            "POSTGRES_PORT": "5432",
+            "POSTGRES_DB": "macchina_engine",
+            "POSTGRES_USER": "macchina",
+            "POSTGRES_PASSWORD": "p@ss#local",
+        }
 
-        with self.assertRaises(ValueError):
-            config.set("alembic", "sqlalchemy.url", url)
+        with patch.dict(os.environ, variaveis, clear=True):
+            resultado = url_para_migracao()
+
+        self.assertEqual(
+            resultado,
+            "postgresql+psycopg://macchina:p%40ss%23local@localhost:5432/"
+            "macchina_engine",
+        )
 
 
 if __name__ == "__main__":

@@ -51,6 +51,12 @@ class TestNormalizarSKU(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalizar_sku("FAROL 001")
 
+    def test_rejeita_caractere_que_vira_ascii_no_upper(self):
+        for valor in ("FAROLß001", "FAROLı001", "ＦＡＲＯＬ"):
+            with self.subTest(valor=valor):
+                with self.assertRaises(ValueError):
+                    normalizar_sku(valor)
+
 
 if __name__ == "__main__":
     unittest.main()

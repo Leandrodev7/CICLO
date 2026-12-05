@@ -1,8 +1,9 @@
-
-fastapi
-uvicorn[standard]
-httpx
-sqlalchemy>=2.0
-alembic>=1.13
-psycopg[binary]>=3.1
-python-dotenv>=1.0
+# Dependencias diretas fixadas nas versoes validadas na auditoria de 2026-12-04.
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+httpx==0.29.0
+sqlalchemy==2.1.9
+alembic==1.20.1
+psycopg[binary]==3.3.9
+python-dotenv==1.2.4
+argon2-cffi==25.1.0

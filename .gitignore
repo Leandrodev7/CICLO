@@ -26,6 +26,10 @@ __pycache__/
 credentials*.json
 
 # Backups e artefatos locais do projeto
+# Regra geral: todo o diretorio .opencode/ e local (evidencias, planos, capturas).
+# Para versionar um documento especifico, e necessaria decisao explicita
+# (ex.: git add -f .opencode/<arquivo>).
+.opencode/
 .opencode/backups/
 .opencode/commands/.backup/
 *.bak

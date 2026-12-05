@@ -8,6 +8,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.config import url_para_migracao
 from app.db.base import Base
+from app.models import identidade  # noqa: F401
+from app.models import operacoes  # noqa: F401
 from app.models import produto  # noqa: F401
 
 url = url_para_migracao()
