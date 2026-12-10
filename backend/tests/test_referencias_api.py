@@ -9,9 +9,11 @@ from fastapi.testclient import TestClient
 from app.api.deps import (
     exigir_referencia_gerenciar,
     exigir_referencia_ler,
+    obter_repositorio_identidade,
     obter_repositorio_referencia,
 )
 from app.main import app
+from app.repositories.identidade_repository import RepositorioIdentidadeEmMemoria
 from app.repositories.produto_repository import RepositorioProdutoEmMemoria
 from app.repositories.referencia_repository import RepositorioReferenciaEmMemoria
 from app.services.autorizacao import (
@@ -79,6 +81,9 @@ class TestReferenciasAutenticacao(unittest.TestCase):
         self.repositorio = RepositorioReferenciaEmMemoria()
         app.dependency_overrides[obter_repositorio_referencia] = (
             lambda: self.repositorio
+        )
+        app.dependency_overrides[obter_repositorio_identidade] = (
+            lambda: RepositorioIdentidadeEmMemoria()
         )
 
     def tearDown(self):

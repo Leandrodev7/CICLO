@@ -12,9 +12,11 @@ from app.api.deps import (
     exigir_compatibilidade_revogar,
     exigir_veiculo_gerenciar,
     exigir_veiculo_ler,
+    obter_repositorio_identidade,
     obter_repositorio_veiculo,
 )
 from app.main import app
+from app.repositories.identidade_repository import RepositorioIdentidadeEmMemoria
 from app.repositories.produto_repository import RepositorioProdutoEmMemoria
 from app.repositories.veiculo_repository import RepositorioVeiculoEmMemoria
 from app.services.autorizacao import (
@@ -110,6 +112,9 @@ class TestVeiculosAutenticacao(unittest.TestCase):
         self.produtos.criar(_produto("PECA-001"))
         app.dependency_overrides[obter_repositorio_veiculo] = (
             lambda: RepositorioVeiculoEmMemoria(produtos=self.produtos)
+        )
+        app.dependency_overrides[obter_repositorio_identidade] = (
+            lambda: RepositorioIdentidadeEmMemoria()
         )
 
     def tearDown(self):

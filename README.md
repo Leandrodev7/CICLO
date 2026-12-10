@@ -375,7 +375,9 @@ O container não inclui testes nem scripts locais.
 
 ## Testes
 
-A suíte usa `unittest` e não exige servidor rodando.
+A suíte usa `unittest` e não exige servidor rodando. Ela também não depende de `backend/.env`:
+sem banco configurado, os testes de integração são ignorados e o restante roda com repositórios em
+memória (o mesmo cenário do GitHub Actions).
 
 ```bash
 cd backend

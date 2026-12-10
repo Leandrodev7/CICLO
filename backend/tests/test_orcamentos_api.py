@@ -12,10 +12,12 @@ from app.api.deps import (
     exigir_orcamento_gerenciar,
     exigir_orcamento_ler,
     obter_repositorio_estoque,
+    obter_repositorio_identidade,
     obter_repositorio_orcamento,
 )
 from app.main import app
 from app.repositories.estoque_repository import RepositorioEstoqueEmMemoria
+from app.repositories.identidade_repository import RepositorioIdentidadeEmMemoria
 from app.repositories.orcamento_repository import RepositorioOrcamentoEmMemoria
 from app.repositories.produto_repository import RepositorioProdutoEmMemoria
 from app.services.autorizacao import (
@@ -152,6 +154,9 @@ class TestOrcamentosAutenticacao(unittest.TestCase):
         self.repositorio = RepositorioOrcamentoEmMemoria(produtos=self.produtos)
         app.dependency_overrides[obter_repositorio_orcamento] = (
             lambda: self.repositorio
+        )
+        app.dependency_overrides[obter_repositorio_identidade] = (
+            lambda: RepositorioIdentidadeEmMemoria()
         )
 
     def tearDown(self):

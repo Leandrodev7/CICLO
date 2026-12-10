@@ -11,9 +11,11 @@ from app.api.deps import (
     exigir_estoque_ler,
     exigir_estoque_movimentar,
     obter_repositorio_estoque,
+    obter_repositorio_identidade,
 )
 from app.main import app
 from app.repositories.estoque_repository import RepositorioEstoqueEmMemoria
+from app.repositories.identidade_repository import RepositorioIdentidadeEmMemoria
 from app.repositories.produto_repository import RepositorioProdutoEmMemoria
 from app.services.autorizacao import (
     PERMISSOES_ADMINISTRADOR,
@@ -96,6 +98,9 @@ class TestEstoqueAutenticacao(unittest.TestCase):
         self.produtos.criar(_produto("PECA-001"))
         app.dependency_overrides[obter_repositorio_estoque] = (
             lambda: RepositorioEstoqueEmMemoria(produtos=self.produtos)
+        )
+        app.dependency_overrides[obter_repositorio_identidade] = (
+            lambda: RepositorioIdentidadeEmMemoria()
         )
 
     def tearDown(self):

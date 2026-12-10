@@ -13,10 +13,12 @@ from app.api.deps import (
     exigir_produto_ler,
     obter_repositorio,
     obter_repositorio_estoque,
+    obter_repositorio_identidade,
     obter_repositorio_veiculo,
 )
 from app.main import app
 from app.repositories.estoque_repository import RepositorioEstoqueEmMemoria
+from app.repositories.identidade_repository import RepositorioIdentidadeEmMemoria
 from app.repositories.produto_repository import RepositorioProdutoEmMemoria
 from app.repositories.veiculo_repository import RepositorioVeiculoEmMemoria
 from app.services.autorizacao import (
@@ -107,6 +109,9 @@ class TestProdutosAutenticacao(unittest.TestCase):
         )
         app.dependency_overrides[obter_repositorio_veiculo] = (
             lambda: RepositorioVeiculoEmMemoria(produtos=self.produtos)
+        )
+        app.dependency_overrides[obter_repositorio_identidade] = (
+            lambda: RepositorioIdentidadeEmMemoria()
         )
 
     def tearDown(self):

@@ -298,6 +298,9 @@ class TestLoginAPI(unittest.TestCase):
         self.assertEqual(depois.status_code, 401)
 
     def test_token_invalido_retorna_401(self):
+        app.dependency_overrides[obter_repositorio] = (
+            lambda: RepositorioProdutoEmMemoria()
+        )
         resposta = client.get(
             "/api/produtos/", headers={"Authorization": "Bearer token-invalido"}
         )
@@ -342,6 +345,14 @@ class TestLoginAPI(unittest.TestCase):
 
 
 class TestMensagemDeValidacao(unittest.TestCase):
+
+    def setUp(self):
+        app.dependency_overrides[obter_repositorio_identidade] = (
+            lambda: RepositorioIdentidadeEmMemoria()
+        )
+
+    def tearDown(self):
+        app.dependency_overrides.clear()
 
     def test_prefixo_value_error_nao_vaza_para_o_usuario(self):
         resposta = client.post(
@@ -468,6 +479,9 @@ class TestAutorizacaoAPI(unittest.TestCase):
     def setUp(self):
         app.dependency_overrides[obter_repositorio] = (
             lambda: RepositorioProdutoEmMemoria()
+        )
+        app.dependency_overrides[obter_repositorio_identidade] = (
+            lambda: RepositorioIdentidadeEmMemoria()
         )
 
     def tearDown(self):

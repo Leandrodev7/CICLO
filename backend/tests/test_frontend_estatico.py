@@ -7,9 +7,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient
 
-from app.api.deps import obter_repositorio
+from app.api.deps import (
+    obter_repositorio,
+    obter_repositorio_identidade,
+    obter_repositorio_orcamento,
+    obter_repositorio_veiculo,
+)
 from app.main import CSP, app
+from app.repositories.identidade_repository import RepositorioIdentidadeEmMemoria
+from app.repositories.orcamento_repository import RepositorioOrcamentoEmMemoria
 from app.repositories.produto_repository import RepositorioProdutoEmMemoria
+from app.repositories.veiculo_repository import RepositorioVeiculoEmMemoria
 
 
 client = TestClient(app)
@@ -204,6 +212,14 @@ class TestArquivosFrontend(unittest.TestCase):
 
 class TestCabecalhosDeSeguranca(unittest.TestCase):
 
+    def setUp(self):
+        app.dependency_overrides[obter_repositorio_identidade] = (
+            lambda: RepositorioIdentidadeEmMemoria()
+        )
+
+    def tearDown(self):
+        app.dependency_overrides.clear()
+
     def test_raiz_preserva_resposta_json(self):
         resposta = client.get("/")
 
@@ -286,6 +302,15 @@ class TestPrecedenciaDeRotas(unittest.TestCase):
     def setUp(self):
         app.dependency_overrides[obter_repositorio] = (
             lambda: RepositorioProdutoEmMemoria()
+        )
+        app.dependency_overrides[obter_repositorio_identidade] = (
+            lambda: RepositorioIdentidadeEmMemoria()
+        )
+        app.dependency_overrides[obter_repositorio_veiculo] = (
+            lambda: RepositorioVeiculoEmMemoria()
+        )
+        app.dependency_overrides[obter_repositorio_orcamento] = (
+            lambda: RepositorioOrcamentoEmMemoria()
         )
 
     def tearDown(self):
