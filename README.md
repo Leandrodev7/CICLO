@@ -537,7 +537,7 @@ Riscos e lacunas conhecidas:
 - **Limpeza de tentativas de login é oportunista:** não há job de expurgo com prazo garantido.
 - **Sem endpoint de readiness:** monitore o banco separadamente.
 - **Sem migração de dados entre ambientes:** as migrations criam o schema, não importam dados.
-- **Licença não definida:** veja a seção final.
+- **Licença não definida por decisão do proprietário:** direitos autorais reservados; veja a seção final.
 
 ## Estado real do projeto
 
@@ -553,6 +553,7 @@ Auditoria local realizada em **2026-12-10**:
 | Dependências | `pip check` sem conflitos |
 | Migrations | `0001`–`0006` (`alembic current` em `0006 (head)`) |
 | GitHub Actions | execução nº 2 aprovada (Python 3.13) |
+| Licença | sem `LICENSE`; direitos autorais reservados (decisão do proprietário) |
 | Deploy | não realizado |
 | Validação externa | não realizada |
 
@@ -571,8 +572,21 @@ descartável foi encerrado e removido depois do teste, e a porta `5432` não foi
 
 ## Licença
 
-A licença ainda **não foi definida** pelo proprietário. O código está público para avaliação técnica;
-reutilização, redistribuição ou uso comercial dependem de autorização expressa do autor.
+**Decisão do proprietário (2026-12-10): manter o repositório público sem arquivo `LICENSE`, com
+direitos autorais reservados.**
+
+Efeito prático dessa decisão:
+
+- o código pode ser lido e avaliado publicamente, inclusive pelas funcionalidades da própria
+  plataforma GitHub;
+- não há autorização explícita para copiar, modificar, redistribuir ou usar comercialmente o código
+  sem permissão do autor;
+- não há concessão de garantia, suporte ou compromisso de manutenção;
+- a decisão pode ser revista no futuro, mas uma licença nova valeria apenas para versões publicadas
+  depois dela; os commits já publicados permanecem nas condições atuais.
+
+Qualquer mudança nessa decisão deve ser feita pelo proprietário, junto com o arquivo `LICENSE`
+correspondente.
 
 ---
 

@@ -146,3 +146,8 @@ O comando existe apenas para um login que já possui o papel `administrador`. El
 - Explicar problemas e sugerir soluções.
 - Não afirmar que algo foi testado sem executar o teste.
 - Não modificar a arquitetura por iniciativa própria.
+
+## Licença
+- Decisão do proprietário em 2026-12-10: repositório público **sem arquivo `LICENSE`**, com direitos autorais reservados.
+- Leitura e avaliação técnica são permitidas; cópia, modificação, redistribuição e uso comercial dependem de autorização expressa do autor.
+- Não criar `LICENSE` nem adotar MIT, Apache, GPL ou outra licença sem nova decisão explícita do proprietário.
