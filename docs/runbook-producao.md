@@ -4,9 +4,10 @@ Este documento descreve **como preparar e operar** o MACCHINA ENGINE em produç�
 Ele não publica nada: hospedagem, banco de produção, credenciais, DNS e TLS dependem
 de decisão e autorização do proprietário.
 
-> Estado do código nesta preparação: revisão de migrations `0006`, suíte padrão
-> **371 testes OK / 70 ignorados**, suíte PostgreSQL opt-in **371 OK / 0 ignorados**.
-> Ver `evidencia-validacao-navegador.txt` na pasta de fechamento.
+> Estado do código nesta preparação: revisão de migrations `0006`. Suíte padrão
+> (`Ran 371 tests` / `OK (skipped=70)`): **371 executados, 301 aprovados e 70 ignorados**
+> (`2026-12-08`). Suíte PostgreSQL opt-in: **371 executados, 371 aprovados e 0 ignorados**
+> (`2026-12-08`). Ver `evidencia-validacao-navegador.txt` na pasta de fechamento.
 
 ## 1. O que está pronto e o que não está
 

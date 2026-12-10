@@ -12,6 +12,8 @@ Situação atual (2026-12-04): **DOCUMENTO HISTÓRICO — a implementação post
 
 > **Estado atual do código (2026-12-08):** a implementação evoluiu além do escopo histórico deste design e o head de migrations é `0005` (`0004_unicidade_codigo_barras.py` e `0005_tentativas_login.py`). Consulte `INSTRUCOES.md` para o estado operacional atual; as referências a `0001`–`0003` abaixo descrevem o desenho original.
 
+> **Nota de 2026-12-10 (preparação para publicação):** o head de migrations é `0006_troca_senha_obrigatoria.py`. A suíte padrão registra **371 executados, 301 aprovados e 70 ignorados** e a suíte PostgreSQL opt-in registra **371 executados, 371 aprovados e 0 ignorados** (execução de 2026-12-08). Este documento continua sendo **registro histórico de design**; para o estado real consulte `README.md` e `INSTRUCOES.md`.
+
 ### Histórico de revisões
 
 | Versão | Data | Alteração |

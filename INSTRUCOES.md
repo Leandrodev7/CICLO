@@ -55,8 +55,8 @@ Desenvolver um sistema profissional de gerenciamento de estoque para uma loja de
 - Paginação com `limit` (padrão 20, de 1 a 100) e `offset` (padrão 0); `total` considera os filtros, mas não a paginação.
 - Ordenação permitida somente por `id`, `sku`, `nome`, `criado_em` e `atualizado_em`, nas direções `asc` e `desc`, com desempate por ID.
 - Consultas inexistentes respondem HTTP 404; parâmetros inválidos respondem HTTP 422 padronizado, sem expor valores recebidos.
-- Suíte de testes executada em 2026-12-04: **307 testes OK, 54 ignorados** na suíte padrão (os ignorados são os testes SQL que exigem opt-in e banco isolado); com `MACCHINA_TESTES_BANCO=1` e URL de teste, **307 OK, 0 ignorados**. Evidências registradas na auditoria de 2026-12-04. Nenhum número deve ser declarado sem executar a suíte no ambiente correspondente.
-- Última execução em 2026-12-08: **371 testes OK, 70 ignorados** na suíte padrão (os ignorados são os testes de integração que exigem o opt-in PostgreSQL); com `MACCHINA_TESTES_BANCO=1` e URL de teste, **371 OK, 0 ignorados**. O schema do banco de teste foi restaurado para a revisão `0006` (24 tabelas, 2 papéis, 17 permissões, 0 usuários) após a suíte destrutiva. Evidências na pasta de fechamento.
+- Suíte de testes executada em 2026-12-04 (`Ran 307 tests` / `OK (skipped=54)`): 307 executados, 253 aprovados e 54 ignorados na suíte padrão (os ignorados são os testes SQL que exigem opt-in e banco isolado); com `MACCHINA_TESTES_BANCO=1` e URL de teste, 307 executados, 307 aprovados e 0 ignorados. Evidências registradas na auditoria de 2026-12-04. Nenhum número deve ser declarado sem executar a suíte no ambiente correspondente.
+- Última execução em 2026-12-08 (`Ran 371 tests` / `OK (skipped=70)`): 371 executados, 301 aprovados e 70 ignorados na suíte padrão (os ignorados são os testes de integração que exigem o opt-in PostgreSQL); com `MACCHINA_TESTES_BANCO=1` e URL de teste, 371 executados, 371 aprovados e 0 ignorados. O schema do banco de teste foi restaurado para a revisão `0006` (24 tabelas, 2 papéis, 17 permissões, 0 usuários) após a suíte destrutiva. Evidências na pasta de fechamento.
 - Identidade implementada com Argon2id (`argon2-cffi`), sessões opacas armazenadas apenas como hash SHA-256 no banco e revogação em logout/desativação.
 - Todas as rotas de negócio exigem token Bearer e permissão verificada no backend.
 - Não existe cadastro público nem usuário/senha padrão. O primeiro administrador é criado por comando local.
@@ -137,7 +137,7 @@ O comando existe apenas para um login que já possui o papel `administrador`. El
 - PostgreSQL local: instalado, com `macchina_engine` para a aplicação e `macchina_engine_teste` para os testes.
 - Migrações: `0001_cria_tabelas.py` a `0006_troca_senha_obrigatoria.py`; `alembic upgrade head` leva o schema à revisão `0006`.
 - Autenticação e autorização: implementadas; primeiro administrador criado somente por CLI local.
-- Atualização e exclusão de produtos, estoque, orçamentos e compatibilidade veicular: implementados e cobertos por testes; a suíte registra **371 OK com 70 ignorados** na execução padrão e **371 OK com opt-in de banco**.
+- Atualização e exclusão de produtos, estoque, orçamentos e compatibilidade veicular: implementados e cobertos por testes; a suíte padrão registra **371 executados, 301 aprovados e 70 ignorados** e, com opt-in de banco, **371 executados, 371 aprovados e 0 ignorados**.
 
 ## Orientação para ferramentas de IA
 - Usar modo de análise para diagnósticos; alterações somente em etapas autorizadas.
