@@ -546,19 +546,20 @@ Auditoria local realizada em **2026-12-10**:
 | Verificação | Resultado |
 |---|---|
 | Branch / commit | `main` (sincronizada com `origin/main`) |
-| Working tree | limpo antes das alterações desta auditoria |
+| Working tree | limpo ao final da auditoria |
 | Suíte padrão | **371 executados, 301 aprovados, 70 ignorados** |
+| Suíte PostgreSQL opt-in | **371 executados, 371 aprovados, 0 ignorados** |
 | Compilação Python | `compileall` sem erros |
 | Dependências | `pip check` sem conflitos |
-| Migrations | `0001`–`0006` (schema em `0006`) |
-| Banco em execução | não verificado nesta auditoria (cluster local indisponível) |
+| Migrations | `0001`–`0006` (`alembic current` em `0006 (head)`) |
+| GitHub Actions | execução nº 2 aprovada (Python 3.13) |
 | Deploy | não realizado |
 | Validação externa | não realizada |
 
-A suíte PostgreSQL opt-in não foi reexecutada nesta auditoria porque o cluster local de teste não
-estava disponível. O último registro do projeto é de **2026-12-08**: 371 aprovados, 0 ignorados.
-Esse número é histórico e deve ser reconfirmado em um ambiente PostgreSQL antes de ser citado como
-estado atual.
+A suíte PostgreSQL opt-in foi reexecutada em **2026-12-10** contra um cluster descartável
+(PostgreSQL 18.7 em `127.0.0.1:55432`, banco `macchina_engine_teste`), com as migrations aplicadas
+até `0006` antes da execução. A suíte remove as tabelas ao final, como documentado acima; o cluster
+descartável foi encerrado e removido depois do teste, e a porta `5432` não foi usada.
 
 ## Documentação
 
