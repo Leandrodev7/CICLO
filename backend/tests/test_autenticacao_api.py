@@ -23,7 +23,10 @@ from app.repositories.identidade_repository import (
     UltimoAdministradorAtivoError,
 )
 from app.repositories.produto_repository import RepositorioProdutoEmMemoria
-from app.schemas.identidade import CriarUsuarioRequest
+from app.schemas.identidade import (
+    CriarUsuarioRequest,
+    LoginRequest,
+)
 from app.services.autorizacao import (
     PERMISSOES_ADMINISTRADOR,
     PERMISSOES_OPERADOR,
@@ -103,8 +106,55 @@ class TestLimitadorTentativas(unittest.TestCase):
         self.assertFalse(primeiro.pode_tentar_login(chave))
         self.assertTrue(segundo.pode_tentar_login(chave))
 
+    def test_repositorio_memoria_serializa_decisao_e_registro(self):
+        repositorio = RepositorioIdentidadeEmMemoria()
+        chave = "login-concorrente|127.0.0.1"
+        barreira = threading.Barrier(10)
+        resultados = []
+        trava = threading.Lock()
+
+        def tentar():
+            barreira.wait(timeout=10)
+            repositorio.bloquear_tentativas_login(chave)
+            try:
+                permitido = repositorio.pode_tentar_login(chave)
+                if permitido:
+                    repositorio.registrar_falha_login(chave)
+                with trava:
+                    resultados.append(permitido)
+            finally:
+                repositorio.desbloquear_tentativas_login(chave)
+
+        threads = [threading.Thread(target=tentar) for _ in range(10)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=15)
+
+        self.assertFalse(any(thread.is_alive() for thread in threads))
+        self.assertEqual(resultados.count(True), 5)
+        self.assertEqual(resultados.count(False), 5)
+
 
 class TestSchemasIdentidade(unittest.TestCase):
+
+    def test_login_aceita_email_valido_e_normaliza_caixa(self):
+        dados = LoginRequest(login="Pecas+Loja@Example.com", senha="x")
+
+        self.assertEqual(dados.login, "pecas+loja@example.com")
+
+    def test_login_aceita_nome_de_usuario(self):
+        dados = LoginRequest(login="Operador_01", senha="x")
+
+        self.assertEqual(dados.login, "operador_01")
+
+    def test_cadastro_continua_rejeitando_email_como_nome_de_usuario(self):
+        with self.assertRaises(ValueError):
+            CriarUsuarioRequest(
+                login="pecas@example.com",
+                senha="Senha@123",
+                papel="operador",
+            )
 
     def test_senha_fraca_e_rejeitada(self):
         with self.assertRaises(ValueError):
@@ -158,6 +208,24 @@ class TestLoginAPI(unittest.TestCase):
         self.assertNotIn("SenhaAdmin@123", resposta.text)
         self.assertNotIn(corpo["token"], resposta.text.replace(corpo["token"], "", 1))
         sessao = self.repositorio.buscar_sessao_valida(hash_token(corpo["token"]))
+        self.assertIsNotNone(sessao)
+
+    def test_login_valido_por_email_retorna_token(self):
+        self.repositorio.criar_usuario(
+            "pecas@example.com",
+            hash_senha("SenhaEmail@123"),
+            "operador",
+        )
+
+        resposta = client.post(
+            "/api/auth/login",
+            json={"login": "Pecas@Example.com", "senha": "SenhaEmail@123"},
+        )
+
+        self.assertEqual(resposta.status_code, 200)
+        sessao = self.repositorio.buscar_sessao_valida(
+            hash_token(resposta.json()["token"])
+        )
         self.assertIsNotNone(sessao)
 
     def test_login_senha_errada_e_usuario_inexistente_sao_iguais(self):
@@ -271,6 +339,128 @@ class TestLoginAPI(unittest.TestCase):
         )
 
         self.assertEqual(resposta.status_code, 401)
+
+
+class TestMensagemDeValidacao(unittest.TestCase):
+
+    def test_prefixo_value_error_nao_vaza_para_o_usuario(self):
+        resposta = client.post(
+            "/api/auth/login",
+            json={"login": "invalido!!", "senha": "x"},
+        )
+
+        self.assertEqual(resposta.status_code, 422)
+        mensagem = resposta.json()["detail"][0]["msg"]
+        self.assertNotIn("Value error", mensagem)
+        self.assertTrue(mensagem)
+
+    def test_mensagem_padrao_permanece_intacta(self):
+        resposta = client.post(
+            "/api/auth/login",
+            json={"login": "ab", "senha": "x"},
+        )
+
+        self.assertEqual(resposta.status_code, 422)
+        mensagem = resposta.json()["detail"][0]["msg"]
+        self.assertNotIn("Value error", mensagem)
+        self.assertTrue(mensagem)
+
+
+class TestTrocaSenhaObrigatoria(unittest.TestCase):
+
+    def setUp(self):
+        self.repositorio = RepositorioIdentidadeEmMemoria()
+        self.repositorio.criar_usuario(
+            "admin", hash_senha("SenhaAdmin@123"), "administrador"
+        )
+        app.dependency_overrides[obter_repositorio_identidade] = (
+            lambda: self.repositorio
+        )
+        app.dependency_overrides[obter_repositorio] = (
+            lambda: RepositorioProdutoEmMemoria()
+        )
+
+    def tearDown(self):
+        app.dependency_overrides.clear()
+
+    def _autenticado(self, token):
+        return {"Authorization": f"Bearer {token}"}
+
+    def _login(self, login, senha):
+        return client.post(
+            "/api/auth/login",
+            json={"login": login, "senha": senha},
+        )
+
+    def test_conta_criada_pela_api_precisa_trocar_a_senha(self):
+        token_admin = self._login("admin", "SenhaAdmin@123").json()["token"]
+
+        criado = client.post(
+            "/api/usuarios/",
+            json={"login": "novo", "senha": "Senha@123", "papel": "operador"},
+            headers=self._autenticado(token_admin),
+        )
+        self.assertEqual(criado.status_code, 201)
+        self.assertTrue(criado.json()["deve_trocar_senha"])
+
+        login = self._login("novo", "Senha@123")
+        self.assertEqual(login.status_code, 200)
+        self.assertTrue(login.json()["deve_trocar_senha"])
+        token = login.json()["token"]
+
+        bloqueado = client.get(
+            "/api/produtos/", headers=self._autenticado(token)
+        )
+        self.assertEqual(bloqueado.status_code, 403)
+        detalhe = bloqueado.json()["detail"][0]
+        self.assertEqual(detalhe["type"], "password_change_required")
+
+        errado = client.post(
+            "/api/auth/trocar-senha",
+            json={"senha_atual": "Errada@123", "nova_senha": "SenhaNova@456"},
+            headers=self._autenticado(token),
+        )
+        self.assertEqual(errado.status_code, 400)
+
+        igual = client.post(
+            "/api/auth/trocar-senha",
+            json={"senha_atual": "Senha@123", "nova_senha": "Senha@123"},
+            headers=self._autenticado(token),
+        )
+        self.assertEqual(igual.status_code, 400)
+
+        trocado = client.post(
+            "/api/auth/trocar-senha",
+            json={"senha_atual": "Senha@123", "nova_senha": "SenhaNova@456"},
+            headers=self._autenticado(token),
+        )
+        self.assertEqual(trocado.status_code, 200)
+        self.assertFalse(trocado.json()["deve_trocar_senha"])
+        novo_token = trocado.json()["token"]
+
+        self.assertEqual(
+            client.get(
+                "/api/auth/me", headers=self._autenticado(token)
+            ).status_code,
+            401,
+        )
+        self.assertEqual(
+            client.get(
+                "/api/produtos/", headers=self._autenticado(novo_token)
+            ).status_code,
+            200,
+        )
+
+        self.assertEqual(self._login("novo", "Senha@123").status_code, 401)
+        novo_login = self._login("novo", "SenhaNova@456")
+        self.assertEqual(novo_login.status_code, 200)
+        self.assertFalse(novo_login.json()["deve_trocar_senha"])
+
+    def test_conta_preexistente_nao_e_obrigada_a_trocar(self):
+        login = self._login("admin", "SenhaAdmin@123")
+
+        self.assertEqual(login.status_code, 200)
+        self.assertFalse(login.json()["deve_trocar_senha"])
 
 
 class TestAutorizacaoAPI(unittest.TestCase):
@@ -448,6 +638,26 @@ class TestAutorizacaoAPI(unittest.TestCase):
 
 class TestAdministracaoInicial(unittest.TestCase):
 
+    def test_cli_cria_admin_com_email_sem_enfraquecer_cadastro_comum(self):
+        repositorio = RepositorioIdentidadeEmMemoria()
+        with patch(
+            "app.cli.getpass",
+            side_effect=["SenhaAdmin@123", "SenhaAdmin@123"],
+        ):
+            criado = criar_administrador(repositorio, "Admin@Example.com")
+
+        self.assertTrue(criado)
+        usuario = repositorio.buscar_usuario_por_login("admin@example.com")
+        self.assertEqual(usuario["papel"], "administrador")
+        self.assertEqual(usuario["permissoes"], set(PERMISSOES_ADMINISTRADOR))
+        self.assertTrue(verificar_senha(usuario["senha_hash"], "SenhaAdmin@123"))
+        with self.assertRaises(ValueError):
+            CriarUsuarioRequest(
+                login="admin@example.com",
+                senha="SenhaAdmin@123",
+                papel="administrador",
+            )
+
     def test_cli_cria_admin_com_senha_fornecida_pelo_operador(self):
         repositorio = RepositorioIdentidadeEmMemoria()
         with patch("app.cli.getpass", return_value="SenhaAdmin@123"):
@@ -539,6 +749,30 @@ class TestRepositorioIdentidadeEmMemoria(unittest.TestCase):
         self.assertIsNone(
             repositorio.buscar_sessao_valida(hash_token("token-antigo"))
         )
+
+    def test_definir_senha_limpa_obrigatoriedade_de_troca(self):
+        repositorio = RepositorioIdentidadeEmMemoria()
+        criado = repositorio.criar_usuario(
+            "operador",
+            hash_senha("Senha@123"),
+            "operador",
+            deve_trocar_senha=True,
+        )
+        self.assertTrue(criado["deve_trocar_senha"])
+
+        atualizado = repositorio.definir_senha(
+            criado["id"], hash_senha("SenhaNova@456")
+        )
+
+        self.assertFalse(atualizado["deve_trocar_senha"])
+
+    def test_criacao_direta_nao_obriga_troca_por_padrao(self):
+        repositorio = RepositorioIdentidadeEmMemoria()
+        criado = repositorio.criar_usuario(
+            "operador", hash_senha("Senha@123"), "operador"
+        )
+
+        self.assertFalse(criado["deve_trocar_senha"])
 
     def test_rebaixar_ultimo_admin_falha_sem_alterar_estado(self):
         repositorio = RepositorioIdentidadeEmMemoria()

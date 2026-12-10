@@ -31,6 +31,7 @@ IDENTIDADE_TESTE_ESPERADA = (NOME_USUARIO_TESTE, NOME_BANCO_TESTE)
 DRIVER_TESTE = "postgresql+psycopg"
 HOSTS_LOCAIS = frozenset({"localhost", "127.0.0.1", "::1"})
 PORTA_PADRAO_POSTGRES = 5432
+PORTA_TESTE_POSTGRES = 55432
 MIGRACAO_PRODUTOS = (
     Path(__file__).resolve().parents[1]
     / "migrations" / "versions" / "0001_cria_tabelas.py"
@@ -410,6 +411,12 @@ def validar_url_de_teste(url_teste: str, url_dev: str = "") -> str:
             "MACCHINA_TEST_DATABASE_URL deve informar a porta explicitamente."
         )
 
+    if porta != PORTA_TESTE_POSTGRES:
+        raise UrlTesteInvalidaError(
+            f"MACCHINA_TEST_DATABASE_URL deve usar a porta "
+            f"{PORTA_TESTE_POSTGRES} exclusiva dos testes."
+        )
+
     if not partes.username:
         raise UrlTesteInvalidaError(
             "MACCHINA_TEST_DATABASE_URL deve informar o usuário."
@@ -447,13 +454,13 @@ if TEM_SQLALCHEMY:
             with engine.connect() as conexao:
                 identidade = tuple(
                     conexao.execute(
-                        text("SELECT current_user, current_database()")
+                        text("SELECT current_user, current_database(), inet_server_port()")
                     ).one()
                 )
         finally:
             engine.dispose()
 
-        if identidade != IDENTIDADE_TESTE_ESPERADA:
+        if identidade != (*IDENTIDADE_TESTE_ESPERADA, PORTA_TESTE_POSTGRES):
             raise RuntimeError(
                 "Identidade do banco de testes nao corresponde; "
                 "nenhuma operacao de escrita foi executada."
@@ -505,6 +512,36 @@ if TEM_SQLALCHEMY:
             self.assertEqual(modelo["onupdate"], "now()")
             self.assertIsNone(migration["onupdate"])
             self.assertNotIn("ON UPDATE", ddl.upper())
+
+
+    class TestSessaoExplicitaDosRepositorios(unittest.TestCase):
+
+        def test_construtores_nao_criam_sessao_implicita(self):
+            from app.repositories.estoque_sql import RepositorioEstoqueSQL
+            from app.repositories.identidade_sql import (
+                RepositorioIdentidadeSQL,
+            )
+            from app.repositories.orcamento_sql import (
+                RepositorioOrcamentoSQL,
+            )
+            from app.repositories.produto_sql import RepositorioProdutoSQL
+            from app.repositories.referencia_sql import (
+                RepositorioReferenciaSQL,
+            )
+            from app.repositories.veiculo_sql import RepositorioVeiculoSQL
+
+            classes = (
+                RepositorioProdutoSQL,
+                RepositorioEstoqueSQL,
+                RepositorioReferenciaSQL,
+                RepositorioVeiculoSQL,
+                RepositorioOrcamentoSQL,
+                RepositorioIdentidadeSQL,
+            )
+            for classe in classes:
+                with self.subTest(repositorio=classe.__name__):
+                    with self.assertRaises(TypeError):
+                        classe()
 
 
 @unittest.skipUnless(
@@ -570,6 +607,151 @@ class TestRepositorioProdutoSQL(unittest.TestCase):
         self.assertIn("fk_produtos_categoria_id", nomes)
         self.assertIn("fk_produtos_marca_id", nomes)
         self.assertIn("fk_produtos_fabricante_id", nomes)
+
+
+@unittest.skipUnless(
+    TEM_SQLALCHEMY and TEM_PSYCOPG and URL_TESTE and TESTES_BANCO_HABILITADOS,
+    MOTIVO_PENDENTE,
+)
+class TestEdicaoProdutoSQLIsolada(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.url_teste_validada = validar_url_de_teste(
+            URL_TESTE, carregar_configuracao().url or ""
+        )
+        validar_identidade_banco(cls.url_teste_validada)
+
+    def setUp(self):
+        from uuid import uuid4
+
+        from sqlalchemy import create_engine, event, text
+        from sqlalchemy.orm import Session
+
+        from app.db.base import Base
+        from app.repositories.produto_sql import RepositorioProdutoSQL
+
+        self._engine_base = create_engine(self.url_teste_validada)
+        self.schema = f"teste_edicao_produto_{uuid4().hex}"
+        self.schema_sql = self._engine_base.dialect.identifier_preparer.quote(
+            self.schema
+        )
+        schema_criado = False
+        try:
+            with self._engine_base.begin() as conexao:
+                porta = conexao.scalar(text("SELECT inet_server_port()"))
+                self.assertEqual(porta, PORTA_TESTE_POSTGRES)
+                existe = conexao.scalar(
+                    text(
+                        "SELECT EXISTS (SELECT 1 FROM pg_namespace "
+                        "WHERE nspname = :schema)"
+                    ),
+                    {"schema": self.schema},
+                )
+                self.assertFalse(existe)
+                conexao.execute(text(f"CREATE SCHEMA {self.schema_sql}"))
+                schema_criado = True
+                conexao.execute(
+                    text(f"SET search_path TO {self.schema_sql}, public")
+                )
+
+            def validar_porta(dbapi_connection, _record):
+                cursor = dbapi_connection.cursor()
+                cursor.execute("SELECT inet_server_port()")
+                porta_conexao = cursor.fetchone()[0]
+                if porta_conexao != PORTA_TESTE_POSTGRES:
+                    raise RuntimeError(
+                        "Conexao SQL fora da porta exclusiva de testes."
+                    )
+                dbapi_connection.commit()
+
+            event.listen(self._engine_base, "connect", validar_porta)
+            self.engine = self._engine_base.execution_options(
+                schema_translate_map={None: self.schema}
+            )
+            Base.metadata.create_all(self.engine)
+            self.sessao = Session(self.engine)
+            self.repositorio = RepositorioProdutoSQL(self.sessao)
+        except Exception:
+            try:
+                if schema_criado:
+                    with self._engine_base.begin() as conexao:
+                        conexao.execute(
+                            text(
+                                f"DROP SCHEMA IF EXISTS {self.schema_sql} CASCADE"
+                            )
+                        )
+            finally:
+                self._engine_base.dispose()
+            raise
+
+    def tearDown(self):
+        from sqlalchemy import text
+
+        self.sessao.close()
+        try:
+            with self._engine_base.begin() as conexao:
+                conexao.execute(
+                    text(f"DROP SCHEMA IF EXISTS {self.schema_sql} CASCADE")
+                )
+            with self._engine_base.connect() as conexao:
+                porta = conexao.scalar(text("SELECT inet_server_port()"))
+                existe = conexao.scalar(
+                    text(
+                        "SELECT EXISTS (SELECT 1 FROM pg_namespace "
+                        "WHERE nspname = :schema)"
+                    ),
+                    {"schema": self.schema},
+                )
+            self.assertEqual(porta, PORTA_TESTE_POSTGRES)
+            self.assertFalse(existe, "Schema temporario permaneceu no banco.")
+        finally:
+            self._engine_base.dispose()
+
+    def test_atualizar_persiste_campos_alterados_e_preserva_os_demais(self):
+        from sqlalchemy import text
+        from sqlalchemy.orm import Session
+
+        from app.models.produto import Produto
+
+        porta = self.sessao.scalar(text("SELECT inet_server_port()"))
+        self.assertEqual(porta, PORTA_TESTE_POSTGRES)
+        criado = self.repositorio.criar({
+            "nome": "Farol original",
+            "sku": "FAROL-ORIGINAL-001",
+            "codigo_barras": "7891234567890",
+            "descricao": "Descricao que deve ser preservada",
+            "categoria_id": None,
+            "marca_id": None,
+            "fabricante_id": None,
+        })
+        dados_atualizados = {
+            "nome": "Farol atualizado",
+            "sku": "FAROL-ATUALIZADO-001",
+            "codigo_barras": "7891234567890",
+            "descricao": "Descricao que deve ser preservada",
+            "categoria_id": None,
+            "marca_id": None,
+            "fabricante_id": None,
+        }
+
+        atualizado = self.repositorio.atualizar(
+            criado["id"], dados_atualizados, usuario_id=None
+        )
+        with Session(self.engine) as sessao_leitura:
+            persistido = sessao_leitura.get(Produto, criado["id"])
+
+        self.assertEqual(atualizado["nome"], "Farol atualizado")
+        self.assertEqual(atualizado["sku"], "FAROL-ATUALIZADO-001")
+        self.assertEqual(persistido.nome, "Farol atualizado")
+        self.assertEqual(persistido.sku, "FAROL-ATUALIZADO-001")
+        self.assertEqual(persistido.codigo_barras, "7891234567890")
+        self.assertEqual(
+            persistido.descricao, "Descricao que deve ser preservada"
+        )
+        self.assertIsNone(persistido.categoria_id)
+        self.assertIsNone(persistido.marca_id)
+        self.assertIsNone(persistido.fabricante_id)
 
 
 if __name__ == "__main__":

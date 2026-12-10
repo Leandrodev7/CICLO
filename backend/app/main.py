@@ -83,10 +83,24 @@ async def aplicar_cabecalhos(request: Request, call_next):
     return resposta
 
 
+PREFIXO_VALOR_INVALIDO = "Value error, "
+
+
+def _mensagem_validacao(item: dict) -> str:
+    mensagem = item.get("msg", "")
+    if mensagem.startswith(PREFIXO_VALOR_INVALIDO):
+        return mensagem[len(PREFIXO_VALOR_INVALIDO):]
+    return mensagem
+
+
 @app.exception_handler(RequestValidationError)
 def tratar_erro_validacao(request: Request, erro: RequestValidationError) -> JSONResponse:
     detalhes = [
-        {"type": item["type"], "loc": item["loc"], "msg": item["msg"]}
+        {
+            "type": item["type"],
+            "loc": item["loc"],
+            "msg": _mensagem_validacao(item),
+        }
         for item in erro.errors()
     ]
     return JSONResponse(status_code=422, content={"detail": detalhes})

@@ -30,10 +30,11 @@ def _obter_sql(nome_modulo: str, nome_classe: str, mensagem: str):
     try:
         modulo = __import__(nome_modulo, fromlist=[nome_classe])
         classe = getattr(modulo, nome_classe)
+        from app.db.session import criar_sessao
     except ImportError as erro:
         raise RuntimeError(mensagem) from erro
 
-    repositorio = classe()
+    repositorio = classe(criar_sessao())
     try:
         yield repositorio
     finally:
@@ -43,13 +44,14 @@ def _obter_sql(nome_modulo: str, nome_classe: str, mensagem: str):
 def obter_repositorio() -> Iterator[RepositorioProduto]:
     try:
         from app.repositories.produto_sql import RepositorioProdutoSQL
+        from app.db.session import criar_sessao
     except ImportError as erro:
         raise RuntimeError(
             "Persistência indisponível: instale as dependências do arquivo "
             "backend/requirements.txt e configure o banco local."
         ) from erro
 
-    repositorio = RepositorioProdutoSQL()
+    repositorio = RepositorioProdutoSQL(criar_sessao())
 
     try:
         yield repositorio
@@ -60,13 +62,14 @@ def obter_repositorio() -> Iterator[RepositorioProduto]:
 def obter_repositorio_identidade():
     try:
         from app.repositories.identidade_sql import RepositorioIdentidadeSQL
+        from app.db.session import criar_sessao
     except ImportError as erro:
         raise RuntimeError(
             "Autenticação indisponível: instale as dependências do arquivo "
             "backend/requirements.txt e configure o banco local."
         ) from erro
 
-    repositorio = RepositorioIdentidadeSQL()
+    repositorio = RepositorioIdentidadeSQL(criar_sessao())
 
     try:
         yield repositorio
@@ -119,6 +122,15 @@ def _erro_401() -> HTTPException:
 
 
 def garantir_permissao(usuario: dict, permissao: str) -> dict:
+    if usuario.get("deve_trocar_senha"):
+        raise HTTPException(
+            status_code=403,
+            detail=[{
+                "type": "password_change_required",
+                "loc": ["body"],
+                "msg": "Troque a senha antes de continuar.",
+            }],
+        )
     if permissao not in usuario.get("permissoes", set()):
         raise HTTPException(
             status_code=403,

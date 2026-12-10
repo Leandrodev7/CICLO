@@ -30,6 +30,32 @@
     </form>
   </section>
 
+  <section id="tela-troca-senha" class="tela-login" aria-labelledby="titulo-troca-senha" hidden>
+    <div class="tela-login__marca">
+      <span class="marca__nome">MACCHINA</span>
+      <span class="marca__descritor">ENGINE · autopeças</span>
+      <p class="tela-login__texto">Sua conta exige a definição de uma nova senha antes do primeiro acesso.</p>
+    </div>
+    <form id="form-troca-senha" class="painel tela-login__form" novalidate>
+      <h1 id="titulo-troca-senha">Nova senha</h1>
+      <p class="texto-auxiliar">Use ao menos 8 caracteres, com letras, números e um caractere especial.</p>
+      <div class="campo">
+        <label for="troca-senha-atual">Senha atual</label>
+        <input id="troca-senha-atual" name="senha_atual" type="password" autocomplete="current-password" required maxlength="128">
+      </div>
+      <div class="campo">
+        <label for="troca-senha-nova">Nova senha</label>
+        <input id="troca-senha-nova" name="nova_senha" type="password" autocomplete="new-password" required minlength="8" maxlength="128">
+      </div>
+      <div class="campo">
+        <label for="troca-senha-confirmar">Confirmar nova senha</label>
+        <input id="troca-senha-confirmar" name="confirmar_senha" type="password" autocomplete="new-password" required minlength="8" maxlength="128">
+      </div>
+      <button id="botao-trocar-senha" class="botao botao--principal" type="submit">Salvar nova senha</button>
+      <button id="botao-cancelar-troca" class="botao botao--texto" type="button">Sair</button>
+    </form>
+  </section>
+
   <div id="aplicacao" hidden>
     <header class="topo">
       <div class="marca">

@@ -2,16 +2,16 @@ import argparse
 from getpass import getpass
 
 from app.repositories.identidade_repository import RepositorioIdentidade
-from app.schemas.identidade import CriarUsuarioRequest
+from app.schemas.identidade import CriarAdministradorRequest
 from app.services.seguranca import hash_senha
 
 
-def _senha_informada(login: str, papel: str) -> str:
+def _senha_informada(login: str) -> str:
     senha = getpass("Senha: ")
     confirmacao = getpass("Repita a senha: ")
     if senha != confirmacao:
         raise ValueError("As senhas informadas não coincidem.")
-    CriarUsuarioRequest(login=login, senha=senha, papel=papel)
+    CriarAdministradorRequest(login=login, senha=senha)
     return senha
 
 
@@ -30,7 +30,7 @@ def criar_administrador(
         return False
 
     try:
-        senha = _senha_informada(login, "administrador")
+        senha = _senha_informada(login)
     except ValueError as erro:
         print(f"Senha rejeitada: {erro}")
         return False
@@ -49,7 +49,7 @@ def recuperar_administrativo(
         return False
 
     try:
-        senha = _senha_informada(login, "administrador")
+        senha = _senha_informada(login)
     except ValueError as erro:
         print(f"Senha rejeitada: {erro}")
         return False
@@ -76,9 +76,10 @@ def main(argv=None) -> int:
 
     argumentos = parser.parse_args(argv)
 
+    from app.db.session import criar_sessao
     from app.repositories.identidade_sql import RepositorioIdentidadeSQL
 
-    repositorio = RepositorioIdentidadeSQL()
+    repositorio = RepositorioIdentidadeSQL(criar_sessao())
     try:
         if argumentos.comando == "criar-admin":
             return 0 if criar_administrador(repositorio, argumentos.login) else 1

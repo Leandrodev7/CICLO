@@ -26,7 +26,7 @@ class TestIsolamentoConfiguracao(unittest.TestCase):
         ambiente_original = dict(os.environ)
         load_dotenv_real = modulo_config.load_dotenv
 
-        def carregar_falso():
+        def carregar_falso(*args, **kwargs):
             os.environ[nome] = valor
 
         try:
@@ -36,7 +36,10 @@ class TestIsolamentoConfiguracao(unittest.TestCase):
                 ) as carregar:
                     importlib.reload(modulo_config)
 
-                carregar.assert_called_once_with()
+                carregar.assert_called_once_with(
+                    dotenv_path=Path(modulo_config.__file__).resolve().parents[1]
+                    / ".env"
+                )
                 self.assertEqual(os.environ.get(nome), valor)
                 self.assertNotIn(nome, modulo_config.AMBIENTE_INICIAL)
         finally:

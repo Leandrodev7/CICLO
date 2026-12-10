@@ -8,6 +8,10 @@ Situação atual (2026-12-04): **DOCUMENTO HISTÓRICO — a implementação post
 
 > Este é um documento de análise, planejamento e documentação da etapa de design de 2026-12-02. Naquela etapa, nenhuma funcionalidade havia sido implementada, nenhuma migration havia sido criada ou executada e nenhum código, banco, configuração funcional, autenticação, autorização ou dependência havia sido alterado. A implementação posterior ocorreu: frontend, migration `0003_operacoes.py` e módulos de referências, estoque, veículos, compatibilidade e orçamentos estão no working tree e foram auditados em 2026-12-04 (ver `.opencode/RELATORIO-AUDITORIA-FINAL-20261204.md`). O conteúdo e as decisões originais deste documento são preservados como registro histórico; ele não descreve o estado atual do projeto.
 
+> **Nota de 2026-12-07:** as decisões humanas da §12.3 foram registradas pelo proprietário. As decisões 1, 3, 4, 5, 6, 7, 8, 9 e 10 estão encerradas; a decisão 2 permanece aberta. Este registro é documental e não alterou código, banco, migrations, testes ou configurações.
+
+> **Estado atual do código (2026-12-08):** a implementação evoluiu além do escopo histórico deste design e o head de migrations é `0005` (`0004_unicidade_codigo_barras.py` e `0005_tentativas_login.py`). Consulte `INSTRUCOES.md` para o estado operacional atual; as referências a `0001`–`0003` abaixo descrevem o desenho original.
+
 ### Histórico de revisões
 
 | Versão | Data | Alteração |
@@ -16,6 +20,7 @@ Situação atual (2026-12-04): **DOCUMENTO HISTÓRICO — a implementação post
 | v2 | 2026-12-02 | Correção da estratégia de estoque e idempotência; reclassificação da migration e do rollback; snapshot e versionamento de orçamentos; desativação auditada; unicidade de veículos por índice de expressão; reforço de AppSec, LGPD e testes; ampliação das decisões humanas pendentes |
 | v3 | 2026-12-02 | Auditoria integral contra o código real; correção do escopo global da chave de idempotência; bloqueio de `TRUNCATE`; histórico de veículos; integridade de referências na desativação; correção de `ON DELETE CASCADE` em itens; limites numéricos e de tamanho; criação de orçamento apenas como rascunho; distinção entre permissões do banco e mapa em memória; CSRF/CORS; matriz de rastreabilidade; segunda leitura independente |
 | v4 | 2026-12-02 | Nova auditoria integral contra todos os arquivos do backend e testes; correção da contradição de snapshot de preço/quantidade em orçamentos; rollback explícito em replay/conflito de estoque para evitar linha órfã; FK composta de origem de movimentação; normalização `btrim` em `ux_veiculos_chave`; alinhamento de `produto_nome` (`String(150)`) e preservação do contrato de `ProdutoResposta`; conflito 409 em dupla desativação/reativação; impacto em `test_produto_sql.py` e `alembic check`; middleware de headers/cache para `StaticFiles`; avaliação de Marco Civil da Internet; inclusão de alternativas e momento decisório em §12.3; segunda auditoria independente |
+| v5 | 2026-12-07 | Registro final das decisões humanas da §12.3: encerradas as decisões 1, 3, 4, 5, 6, 7, 8, 9 e 10; decisão 2 mantida aberta. Sem alteração de código, banco, migrations, testes ou configurações. |
 
 ### Classificação das afirmações deste documento
 
@@ -75,7 +80,7 @@ Backups anteriores permanecem disponíveis em:
 ### 1.4 Fora de escopo
 
 - Implementação de qualquer rota, tela, tabela ou migration.
-- Definição de regras de negócio pendentes listadas no §12.3.
+- Definição das regras de negócio que, à época, estavam pendentes na §12.3; o registro final posterior está consolidado naquela seção.
 - Execução de suíte de testes, inclusive os testes destrutivos com opt-in.
 - Correção do trecho desatualizado de `INSTRUCOES.md`; a correção documental oficial deverá ocorrer em etapa própria, com autorização.
 
@@ -214,7 +219,7 @@ Confirmados como pendentes pela leitura do código:
 - A contagem de testes em `INSTRUCOES.md` é histórica e depende de ambiente; nenhum número deve ser afirmado sem execução atual.
 - `INSTRUCOES.md` afirma que o diretório `frontend/` está vazio — confirmado.
 - `INSTRUCOES.md` não menciona `fornecedores`; a auditoria atual solicitou explicitamente esse cadastro.
-- Não existe campo de preço em `Produto`. A origem do preço do orçamento permanece decisão humana pendente (§12.3, item 1).
+- Não existe campo de preço em `Produto`. A origem do preço do orçamento é o valor digitado e congelado no item, conforme decisão 1 registrada na §12.3.
 - `codigo_barras` não possui constraint de unicidade; a consulta exata atual retorna o registro de menor ID quando há repetição. O design não altera essa limitação nesta fase e não pode tratar o código de barras como identificador único.
 - O estado Git contém alterações preexistentes da fase de identidade. Nenhuma foi realizada nesta etapa de design.
 - A versão v1 deste documento classificava a migration `0003` como “reversível” e a `chave_operacao` como opcional. Ambas as afirmações foram corrigidas na v2 (§4.5 e §5.3).
@@ -375,7 +380,7 @@ A coluna `ativo` entra com `server_default true` e `NOT NULL`, preenchendo os re
 - `nome`: `String(120)`, obrigatório, único (`uq_fornecedores_nome`), com `trim` e check `ck_fornecedores_nome` (`length(btrim(nome)) BETWEEN 2 AND 120`).
 - `ativo`, `desativado_por_usuario_id`, `desativado_em`, `motivo_desativacao` e `ck_fornecedores_desativacao` conforme §4.2.
 - `criado_em`, `atualizado_em`: `DateTime(timezone=True)`, `server_default now()`.
-- Sem FK em `produtos` nesta fase. O relacionamento fornecedor ↔ produto é decisão humana pendente (§12.3, item 9).
+- Sem FK em `produtos` nesta fase. Não há vínculo fornecedor ↔ produto nesta etapa, conforme decisão 9 registrada na §12.3.
 
 #### `estoques`
 
@@ -451,7 +456,7 @@ A coluna `ativo` entra com `server_default true` e `NOT NULL`, preenchendo os re
   ```
   O nome `ux_` diferencia índice de expressão de constraint `UNIQUE`. O PostgreSQL não aceita `COALESCE` em constraint `UNIQUE` convencional; a implementação correta é índice de expressão.
 - Índice `ix_veiculos_modelo` em `lower(btrim(modelo))`.
-- Atributos como motorização, geração, código FIPE e versão detalhada **não** são adicionados automaticamente; a suficiência desses atributos é decisão humana pendente (§12.3, item 10).
+- Atributos como motorização, geração, código FIPE e versão detalhada **não** são adicionados; os atributos atuais foram mantidos conforme decisão 10 registrada na §12.3.
 
 #### `veiculo_historico`
 
@@ -733,7 +738,7 @@ A imutabilidade não pode depender apenas do serviço. Proposta:
 
 **Preços**
 
-Não existe campo de preço em `Produto`. Para não inventar regra de custo, venda ou tabela, o preço do orçamento é informado no item e snapshotado nele. A existência de preço mestre permanece decisão humana pendente (§12.3, item 1).
+Não existe campo de preço em `Produto`. O preço do orçamento é informado no item e snapshotado nele, conforme decisão 1 registrada na §12.3.
 
 ### 5.3 Estoque
 
@@ -887,7 +892,7 @@ Procedimento proposto:
 - Desativação de compatibilidade exige motivo em corpo JSON (`3` a `500` caracteres) e registra usuário, data e evento em `compatibilidade_historico`; se já estiver inativa, retorna 409 sem nova escrita.
 - Reativação de compatibilidade não altera a linha antiga: cria novo vínculo ativo com nova confirmação, fonte, usuário e data; a linha anterior permanece inativa.
 - Nenhum seed de veículos ou compatibilidades.
-- Atributos de identificação atuais: `marca`, `modelo`, `versao` opcional (vazio/espaços normalizado para `None`), `ano_inicio` e `ano_fim`. Motorização, geração, código FIPE e outros atributos **não** são adicionados sem decisão humana (§12.3, item 10).
+- Atributos de identificação atuais: `marca`, `modelo`, `versao` opcional (vazio/espaços normalizado para `None`), `ano_inicio` e `ano_fim`. Motorização, geração, código FIPE e outros atributos **não** são adicionados; os atributos atuais foram mantidos conforme decisão 10 registrada na §12.3.
 - A unicidade lógica usa índice único de expressão com `btrim` e `lower`, conforme §4.3.
 - Cadastro, atualização, desativação e reativação de veículo geram evento em `veiculo_historico`.
 
@@ -992,7 +997,7 @@ A implementação atual deve ser preservada. A expansão adiciona permissões no
 | `orcamento:gerenciar` | Sim | Sim |
 | `usuario:gerenciar` | Sim | Não |
 
-`operador` pode confirmar vínculos apenas em veículos já cadastrados por `administrador`. Essa decisão evita que o operador crie referências estruturais sem necessidade. Se o operador poderá revogar compatibilidades é decisão humana pendente (§12.3, item 6); até a decisão, apenas `administrador` revoga.
+`operador` pode confirmar vínculos apenas em veículos já cadastrados por `administrador`. Essa decisão evita que o operador crie referências estruturais sem necessidade. Somente `administrador` revoga compatibilidades, conforme decisão 6 registrada na §12.3.
 
 `produto:atualizar` cobre a reativação de produto; `veiculo:gerenciar` cobre cadastro, atualização, desativação e reativação de veículo; `referencia:gerenciar` cobre o ciclo completo das referências. Nenhuma dessas permissões permite alterar o catálogo de permissões nem o papel de outro usuário.
 
@@ -1073,7 +1078,7 @@ Direção industrial sóbria:
 | # | Área | Avaliação e plano |
 |---|---|---|
 | 1 | Segredos e credenciais | Padrão atual sem segredo fixo, `.env` fora do repositório, URL de teste validada. Manter. Nenhuma senha ou token em log. |
-| 2 | Banco e RLS | Modelo single-tenant; RLS não se aplica sem identificador de tenant. Manter role local de teste separada e opt-in destrutivo. Multi-tenancy/RLS continua decisão humana (§12.3, item 7). |
+| 2 | Banco e RLS | Modelo single-tenant; RLS não se aplica sem identificador de tenant. Manter role local de teste separada e opt-in destrutivo. Multi-tenancy/RLS não será implementado nesta etapa, conforme decisão 7 registrada na §12.3. |
 | 3 | Autenticação | Argon2id, token opaco, hash SHA-256, expiração e revogação preservados; hash falso para usuário inexistente reduz enumeração por tempo. Limitação do rate limit em memória documentada em §8.4. |
 | 4 | Autorização | Permissões no banco e verificadas no backend; novos routers usam `Depends`. Testes de 401 e 403 por domínio. O mapa em memória precisa espelhar o seed. |
 | 5 | Injeções | SQLAlchemy com parâmetros; whitelist de ordenação; escape de `%`, `_` e `\` em `ILIKE`; Pydantic `extra="forbid"`. |
@@ -1170,10 +1175,11 @@ Cada evento contém usuário, data/hora e, quando aplicável, motivo e observaç
 - Não foi encontrado processamento de dados sensíveis: não há CPF, RG, telefone, e-mail, biometria ou pagamento no modelo atual.
 - `login` e `cliente_nome` podem ser dados pessoais e devem ser tratados com finalidade determinada, minimização e controle de acesso.
 - **Não há declaração de conformidade com LGPD/ANPD ou Marco Civil da Internet.** Conformidade exige decisões do controlador, base legal, política de retenção, atendimento a direitos do titular e evidências operacionais.
-- **Marco Civil da Internet (Lei nº 12.965/2014):** se o sistema operar apenas em rede local interna da loja, fora da internet pública, a aplicabilidade de guarda de registros de acesso a aplicações de internet (art. 15) difere de serviços expostos ao público; entretanto, caso venha a ser exposto na internet, o art. 15 impõe guarda sigilosa de registros de acesso à aplicação (data, hora e identificação de acesso conforme arquitetura) pelo prazo legal mínimo (6 meses), além das garantias do art. 7º. Atualmente a aplicação não mantém tabela de log persistente de IP/acesso nem política de retenção definida.
-- Pendências humanas (§12.3, itens 2 e 3): definir política de retenção de usuários, sessões, orçamentos, movimentações, históricos e eventuais registros de acesso; definir se `cliente_nome` representa pessoa física ou jurídica; definir responsável pelo tratamento e canal de atendimento.
+- **LGPD (Lei nº 13.709/2018, arts. 15 e 16):** o término do tratamento depende de finalidade alcançada, desnecessidade/pertinência, fim do período definido ou outras hipóteses legais; após o término, os dados devem ser eliminados dentro dos limites técnicos, salvo hipóteses legais de conservação. A lei não define um prazo único para todos os dados deste sistema. A finalidade, base legal, prazos por categoria e exceções de conservação dependem do controlador e de validação jurídica. [Texto legal oficial](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm).
+- **Marco Civil da Internet (Lei nº 12.965/2014, arts. 15 e 16):** o prazo de guarda de seis meses do art. 15 se aplica ao provedor de aplicações que se enquadre nos requisitos legais (pessoa jurídica, atividade organizada, profissional e com fins econômicos); a aplicação isolada em rede interna não permite concluir automaticamente que essa obrigação se aplica. Se houver publicação ou oferta pela internet, confirmar o enquadramento e os registros exigidos antes da operação. O sistema atualmente não mantém tabela persistente de logs de acesso/IP. [Texto legal oficial](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2014/lei/l12965.htm).
+- Pendência humana (§12.3, decisão 2): o controlador deve decidir e registrar (a) finalidades e bases legais por categoria; (b) prazos para usuários, sessões, orçamentos, movimentações e históricos, incluindo bloqueios por obrigações legais/contencioso; (c) processo de atendimento aos titulares, responsável e canal de contato; (d) se e como logs de acesso serão coletados, protegidos e retidos após decisão sobre o enquadramento no Marco Civil; e (e) destinação de backups. Até haver decisão e validação jurídica, não implementar expurgo ou anonimização automática nem declarar conformidade. A decisão 3 permanece: `cliente_nome` é texto livre, sem CPF/CNPJ nesta etapa.
 - Medidas de projeto já compatíveis com boas práticas: minimização de campos, segregação por permissão, histórico restrito, ausência de terceiros e armazenamento local.
-- Enquanto a retenção não for definida, não criar rotina automática de expurgo nem anonimização.
+- Enquanto a retenção não for definida, não criar rotina automática de expurgo nem anonimização. A migration `0005` guarda hash de login+origem e instante da tentativa; tentativas com mais de 15 minutos deixam de contar, mas a remoção física é oportunista, executada na próxima falha de login, sem prazo máximo garantido. O controlador ainda precisa decidir se essa limpeza oportunista basta ou se deve haver expurgo periódico com retenção documentada. A retenção de sessões expiradas e dos demais históricos também não está definida.
 - Direitos do titular, base legal, encarregado e prazo de resposta são decisões jurídicas/organizacionais, não técnicas; o design não as presume.
 - Resposta a incidente deve prever registro do ocorrido, contenção, avaliação de risco e comunicação quando exigida (inclusive à ANPD e titulares, quando aplicável); o canal e o prazo dependem de decisão humana.
 - Logs e históricos não devem ser usados para finalidade diferente da operação e auditoria; acesso continua restrito por permissão.
@@ -1277,15 +1283,15 @@ A matriz abaixo liga requisito, decisão, componente, regra, risco, critério e 
 | Sessão e autenticação | Token opaco + hash + expiração/revogação | `sessoes`, `seguranca.py` | 30 min; logout e desativação revogam | Token persistido ou roubado | 401 após expiração/revogação | Testes existentes + API | Confirmado |
 | Permissões por domínio | Seed SQL + `PERMISSOES_POR_PAPEL` | `permissoes`, `papel_permissao`, `autorizacao.py` | Backend decide; operador não revoga | Escalonamento e divergência SQL/memória | 403 por domínio; mapa e banco iguais | API + SQL | Proposto |
 | XSS/CSP/cache | DOM seguro + middleware CSP e `no-store`/`no-cache` | `frontend/`, `main.py` | Dados sempre texto; sem inline | Execução de script e vazamento por cache | CSP presente; sem `innerHTML`; token só em memória | Estático + API + navegador | Proposto |
-| Preço mestre | Nenhuma regra inventada | `produtos`/`orcamento_itens` | Preço informado no item até decisão | Preço inconsistente | Decisão registrada antes de automatizar | Revisão humana | Pendente |
-| Transições de status | Opção A implementada em 2026-12-02 | `orcamentos`, `PATCH /status`, `DELETE` | Fluxo comercial definido pelo usuário | Orçamento aprovado editado indevidamente | Transições documentadas e testadas | API (memória) + revisão humana | Implementado na aplicação; SQL real pendente |
-| Retenção/LGPD/Marco Civil | Nenhuma rotina automática | Usuários, sessões, orçamentos, históricos | Base legal e prazo não definidos | Dado mantido além do necessário | Política aprovada e implementada | Revisão jurídica/operacional | Pendente |
-| Multi-tenancy/RLS | Single-tenant preservado | Todas as tabelas | Sem `tenant_id` confirmado | Vazamento entre lojas se houver multi-tenant | Decisão registrada; se multi-tenant, RLS testada | Revisão humana + SQL | Pendente |
-| Moeda/precisão | `Numeric` provisório documentado | `orcamento_itens`, respostas | Moeda e arredondamento não definidos | Divergência financeira | Decisão registrada e contrato atualizado | Revisão humana + API | Pendente |
-| Atributos de veículo | Campos atuais preservados | `veiculos` | Sem motorização/FIPE presumidos | Compatibilidade imprecisa | Decisão registrada antes de ampliar schema | Revisão humana + SQL | Pendente |
-| Relação fornecedor-produto | Sem FK nesta fase | `fornecedores`, `produtos` | Vínculo não confirmado | Vínculo comercial inventado | Decisão registrada antes de criar FK | Revisão humana + SQL | Pendente |
-| `cliente_nome` PF/PJ | Campo livre provisório | `orcamentos` | Natureza jurídica não definida | Tratamento LGPD inadequado | Decisão registrada e validação definida | Revisão humana + API | Pendente |
-| Revogação por operador | Apenas administrador revoga | `compatibilidade:revogar` | Segregação de funções | Revogação indevida | Matriz de permissão aprovada | Revisão humana + API | Pendente |
+| Preço mestre | Preço digitado no item; sem preço mestre em `produtos` | `produtos`/`orcamento_itens` | Preço informado e congelado no item | Preço inconsistente | Decisão 1 registrada; automação não implementada | Revisão humana | Encerrado |
+| Transições de status | Opção A implementada em 2026-12-02 | `orcamentos`, `PATCH /status`, `DELETE` | Fluxo comercial definido pelo usuário | Orçamento aprovado editado indevidamente | Transições documentadas e testadas | API (memória) + revisão humana | Encerrado (Opção A implementada e testada) |
+| Retenção/LGPD/Marco Civil | Nenhuma rotina automática | Usuários, sessões, orçamentos, históricos | Base legal e prazo não definidos | Dado mantido além do necessário | Política aprovada e implementada | Revisão jurídica/operacional | Aberto (decisão 2) |
+| Multi-tenancy/RLS | Single-tenant adotado; uma loja por instalação/base | Todas as tabelas | Sem `tenant_id` nesta etapa | Vazamento entre lojas se houver multi-tenant | Decisão 7 registrada; expansão futura é evolução arquitetural específica | Revisão humana + SQL | Encerrado |
+| Moeda/precisão | BRL, duas casas decimais e `ROUND_HALF_UP` | `orcamento_itens`, respostas | Moeda e arredondamento definidos na decisão 8 | Divergência financeira | Decisão 8 registrada; aplicação consistente em futuras alterações de cálculo | Revisão humana + API | Encerrado |
+| Atributos de veículo | Campos atuais preservados | `veiculos` | Sem motorização/FIPE nesta etapa | Compatibilidade imprecisa | Decisão 10 registrada; ampliação não implementada | Revisão humana + SQL | Encerrado |
+| Relação fornecedor-produto | Sem FK nesta fase | `fornecedores`, `produtos` | Sem vínculo nesta etapa | Vínculo comercial inventado | Decisão 9 registrada; vínculo não implementado | Revisão humana + SQL | Encerrado |
+| `cliente_nome` PF/PJ | Texto livre, sem CPF/CNPJ e sem cadastro formal | `orcamentos` | Identificação interna sem dados sensíveis | Tratamento LGPD inadequado | Decisão 3 registrada; validação PF/PJ não implementada | Revisão humana + API | Encerrado |
+| Revogação por operador | Apenas administrador revoga | `compatibilidade:revogar` | Segregação de funções | Revogação indevida | Decisão 6 registrada; matriz de permissão mantida | Revisão humana + API | Encerrado |
 
 ---
 
@@ -1387,7 +1393,7 @@ Toda criação, atualização, desativação e reativação de veículo grava `v
 
 ### 11.15 Como impedir estouro de precisão nos orçamentos?
 
-A quantidade é limitada a 1.000.000 e o preço unitário a 9.999.999,99; o subtotal usa `Numeric(18,2)` e é calculado com `Decimal`. A validação ocorre antes da persistência e retorna 422 fora da faixa. O total é somado em `Decimal` e serializado como string decimal no snapshot. Moeda e arredondamento definitivos continuam pendentes (§12.3, item 8).
+A quantidade é limitada a 1.000.000 e o preço unitário a 9.999.999,99; o subtotal usa `Numeric(18,2)` e é calculado com `Decimal`. A validação ocorre antes da persistência e retorna 422 fora da faixa. O total é somado em `Decimal` e serializado como string decimal no snapshot. Moeda e arredondamento seguem a decisão 8 registrada na §12.3: BRL, duas casas decimais e `ROUND_HALF_UP`, a ser aplicado consistentemente em futuras alterações de cálculo.
 
 ### 11.16 O que acontece ao desativar uma referência usada por produto ativo?
 
@@ -1430,31 +1436,50 @@ A operação é bloqueada com 409. O produto deve ser desvinculado ou desativado
 - Frontend em `/app` sem `innerHTML` com dados dinâmicos, com middleware HTTP de CSP/`no-store`/`no-cache`, acessibilidade básica e sem handlers inline.
 - Limites técnicos de quantidade, preço, itens por orçamento, motivo, fonte e observação para evitar estouro e abuso.
 
-### 12.3 Decisões humanas pendentes
+### 12.3 Decisões humanas — registro final
 
-Nenhuma das questões abaixo foi respondida por esta revisão.
+Registro consolidado em **2026-12-07** pelo proprietário. As decisões abaixo estão encerradas e substituem os defaults provisórios onde indicado. Apenas a **decisão 2** permanece aberta.
 
-| # | Decisão necessária | Alternativas possíveis | Impacto técnico ou operacional | Funcionalidades bloqueadas | Momento em que a decisão será necessária |
+| # | Decisão | Alternativas possíveis | Impacto técnico ou operacional | Funcionalidades bloqueadas | Momento em que a decisão será necessária |
 |---|---|---|---|---|---|
-| 1 | Preço mestre: custo, venda ou tabela | (a) Manter preço apenas informado no item do orçamento; (b) Campo `preco_venda` único em `produtos`; (c) Custo + venda com histórico de tabela de preço | Define se o preço do orçamento vem do produto ou é digitado; afeta modelo de `produtos`, histórico e relatórios | Preenchimento automático de preço; histórico de preço por produto; relatórios de margem | Antes de implementar precificação automática ou relatórios financeiros (não bloqueia o default provisório do orçamento na Etapa 8) |
-| 2 | Política de retenção dos dados (LGPD e Marco Civil) | (a) Retenção fixa (ex.: 5 anos fiscal/comercial) + expurgo/anonimização manual; (b) Prazos distintos por entidade (sessões vs movimentações/orçamentos) e registro de acesso se exposto à internet | Define prazo, expurgo, anonimização, guarda de acesso e base legal; afeta LGPD, Marco Civil e operação | Rotina de expurgo/anonimização; política de privacidade; declaração de conformidade e prontidão para produção pública | Antes de colocar o sistema em produção ou publicar em rede externa |
-| 3 | Natureza de `cliente_nome`: pessoa física ou jurídica | (a) Texto livre para identificação interna sem dados sensíveis; (b) Separação PF/PJ com CPF/CNPJ e validação específica | Define validação, campos adicionais, mascaramento, base legal e tratamento de dados pessoais | Validação formal PF/PJ; emissão documental identificada; adequação definitiva à LGPD | Antes de exigir CPF/CNPJ ou expandir cadastro de clientes |
-| 4 | Campos adicionais de fornecedores | (a) Manter apenas `nome` e desativação na `0003`; (b) Adicionar CNPJ, razão social, telefone, e-mail, endereço e condições comerciais | Define schema, validações, regras de unicidade de documento e escopo de dados pessoais/comerciais | CRUD definitivo de fornecedores; fluxo de compras e entrada por nota | Antes de evoluir `fornecedores` além do cadastro básico (Etapa 4 usa apenas `nome`) |
-| 5 | Transições permitidas dos status de orçamento — **decisão tomada em 2026-12-02: Opção A** | Opção A escolhida: `rascunho -> enviado`, `enviado -> aprovado`, `enviado -> rascunho` com justificativa e nova versão, `rascunho/enviado -> cancelado` com motivo; `aprovado` e `cancelado` imutáveis | Máquina de estados, permissão `orcamento:gerenciar`, versionamento na devolução e histórico `status_alterado` | Implementação de `PATCH /api/orcamentos/{id}/status`; ações de transição no frontend; edição de orçamento `aprovado` | **Concluída na aplicação**; falta validação comportamental do repositório SQL em banco isolado |
-| 6 | Operador pode revogar compatibilidades? | (a) Apenas `administrador` possui `compatibilidade:revogar` (padrão conservador atual); (b) Conceder `compatibilidade:revogar` também a `operador` | Define matriz de permissões (`0003` + `autorizacao.py`) e segregação de funções | Liberação de `compatibilidade:revogar` para `operador` na API e na UI | Antes da Etapa 3/7 (se desejado alterar o default conservador na `0003`) |
-| 7 | Necessidade futura de multi-tenancy/RLS | (a) Permanecer single-tenant (uma loja, autorização na aplicação); (b) Introduzir `tenant_id` em todas as tabelas e políticas RLS no PostgreSQL | Exige `tenant_id`, alteração de chaves/índices únicos, contexto de sessão no banco e políticas RLS em todas as tabelas | Qualquer modelo multi-loja; políticas RLS; testes de isolamento por tenant | Antes de qualquer decisão de atender múltiplas lojas na mesma base (idealmente antes de produção) |
-| 8 | Moeda e precisão monetária dos orçamentos | (a) BRL fixo com `Numeric(12,2)` unitário e `Numeric(18,2)` subtotal e arredondamento `ROUND_HALF_UP`; (b) Suporte a múltiplas moedas ou mais casas decimais no unitário (ex.: 4 casas para peças unitárias) | Define precisão `Numeric`, regra de arredondamento, formatação e contrato JSON | Contrato financeiro definitivo de preço, subtotal e total; relatórios financeiros | Antes da Etapa 8 para evitar futura migration de alteração de precisão |
-| 9 | Relacionamento entre fornecedores e produtos | (a) Manter sem vínculo na `0003`; (b) Tabela N:N `produto_fornecedor` com código do fornecedor e último custo; (c) FK direta em `produtos` | Define modelagem N:N ou 1:N, histórico de fornecimento, preço por fornecedor e compras | Vínculo fornecedor ↔ produto; cotações; entrada de estoque vinculada a fornecedor | Antes de implementar compras/cotações ou entrada de estoque por fornecedor |
-| 10 | Atributos adicionais de identificação dos veículos | (a) Manter `marca`, `modelo`, `versao`, `ano_inicio`, `ano_fim`; (b) Incluir motorização, combustível, geração/plataforma e código FIPE | Define colunas, índice de unicidade `ux_veiculos_chave` e granularidade da compatibilidade | Schema definitivo de veículos; importação estruturada; filtros por motorização/FIPE | Antes da Etapa 3/7 se o cadastro inicial já exigir motorização/FIPE na unicidade |
+| 1 — **Encerrada (opção a)** | Preço mestre: custo, venda ou tabela | (a) Manter preço apenas informado no item do orçamento; (b) Campo `preco_venda` único em `produtos`; (c) Custo + venda com histórico de tabela de preço | Define se o preço do orçamento vem do produto ou é digitado; afeta modelo de `produtos`, histórico e relatórios | Preenchimento automático de preço; histórico de preço por produto; relatórios de margem | Antes de implementar precificação automática ou relatórios financeiros (não bloqueia o default provisório do orçamento na Etapa 8) |
+| 2 — **Aberta** | Política de retenção dos dados (LGPD e Marco Civil) | (a) Retenção fixa (ex.: 5 anos fiscal/comercial) + expurgo/anonimização manual; (b) Prazos distintos por entidade (sessões vs movimentações/orçamentos) e registro de acesso se exposto à internet | Define prazo, expurgo, anonimização, guarda de acesso e base legal; afeta LGPD, Marco Civil e operação | Rotina de expurgo/anonimização; política de privacidade; declaração de conformidade e prontidão para produção pública | Antes de colocar o sistema em produção ou publicar em rede externa |
+| 3 — **Encerrada (opção a)** | Natureza de `cliente_nome`: pessoa física ou jurídica | (a) Texto livre para identificação interna sem dados sensíveis; (b) Separação PF/PJ com CPF/CNPJ e validação específica | Define validação, campos adicionais, mascaramento, base legal e tratamento de dados pessoais | Validação formal PF/PJ; emissão documental identificada; adequação definitiva à LGPD | Antes de exigir CPF/CNPJ ou expandir cadastro de clientes |
+| 4 — **Encerrada (opção a)** | Campos adicionais de fornecedores | (a) Manter apenas `nome` e desativação na `0003`; (b) Adicionar CNPJ, razão social, telefone, e-mail, endereço e condições comerciais | Define schema, validações, regras de unicidade de documento e escopo de dados pessoais/comerciais | CRUD definitivo de fornecedores; fluxo de compras e entrada por nota | Antes de evoluir `fornecedores` além do cadastro básico (Etapa 4 usa apenas `nome`) |
+| 5 — **Encerrada (Opção A)** | Transições permitidas dos status de orçamento | Opção A escolhida: `rascunho -> enviado`, `enviado -> aprovado`, `enviado -> rascunho` com justificativa e nova versão, `rascunho/enviado -> cancelado` com motivo; `aprovado` e `cancelado` imutáveis | Máquina de estados, permissão `orcamento:gerenciar`, versionamento na devolução e histórico `status_alterado` | Implementação de `PATCH /api/orcamentos/{id}/status`; ações de transição no frontend; edição de orçamento `aprovado` | **Implementada e testada.** |
+| 6 — **Encerrada (opção a)** | Operador pode revogar compatibilidades? | (a) Apenas `administrador` possui `compatibilidade:revogar` (padrão conservador atual); (b) Conceder `compatibilidade:revogar` também a `operador` | Define matriz de permissões (`0003` + `autorizacao.py`) e segregação de funções | Liberação de `compatibilidade:revogar` para `operador` na API e na UI | Antes da Etapa 3/7 (se desejado alterar o default conservador na `0003`) |
+| 7 — **Encerrada (opção a)** | Necessidade futura de multi-tenancy/RLS | (a) Permanecer single-tenant (uma loja, autorização na aplicação); (b) Introduzir `tenant_id` em todas as tabelas e políticas RLS no PostgreSQL | Exige `tenant_id`, alteração de chaves/índices únicos, contexto de sessão no banco e políticas RLS em todas as tabelas | Qualquer modelo multi-loja; políticas RLS; testes de isolamento por tenant | Antes de qualquer decisão de atender múltiplas lojas na mesma base (idealmente antes de produção) |
+| 8 — **Encerrada (opção a, com `ROUND_HALF_UP`)** | Moeda e precisão monetária dos orçamentos | (a) BRL fixo com `Numeric(12,2)` unitário e `Numeric(18,2)` subtotal e arredondamento `ROUND_HALF_UP`; (b) Suporte a múltiplas moedas ou mais casas decimais no unitário (ex.: 4 casas para peças unitárias) | Define precisão `Numeric`, regra de arredondamento, formatação e contrato JSON | Contrato financeiro definitivo de preço, subtotal e total; relatórios financeiros | Antes da Etapa 8 para evitar futura migration de alteração de precisão |
+| 9 — **Encerrada (opção a)** | Relacionamento entre fornecedores e produtos | (a) Manter sem vínculo na `0003`; (b) Tabela N:N `produto_fornecedor` com código do fornecedor e último custo; (c) FK direta em `produtos` | Define modelagem N:N ou 1:N, histórico de fornecimento, preço por fornecedor e compras | Vínculo fornecedor ↔ produto; cotações; entrada de estoque vinculada a fornecedor | Antes de implementar compras/cotações ou entrada de estoque por fornecedor |
+| 10 — **Encerrada (opção a)** | Atributos adicionais de identificação dos veículos | (a) Manter `marca`, `modelo`, `versao`, `ano_inicio`, `ano_fim`; (b) Incluir motorização, combustível, geração/plataforma e código FIPE | Define colunas, índice de unicidade `ux_veiculos_chave` e granularidade da compatibilidade | Schema definitivo de veículos; importação estruturada; filtros por motorização/FIPE | Antes da Etapa 3/7 se o cadastro inicial já exigir motorização/FIPE na unicidade |
 
-A decisão 5 foi tomada (Opção A) e executada na aplicação. Enquanto as decisões 1, 8 e 10 não forem tomadas, a implementação pode avançar apenas com os defaults provisórios explicitamente marcados neste documento, nunca com regra de negócio inventada.
+**Registro das decisões encerradas:**
 
-Itens bloqueados por decisão:
-- decisão 1 bloqueia preenchimento automático de preço, histórico de preço e relatórios de margem;
-- decisão 5: **resolvida** — `PATCH /status` e a imutabilidade de aprovado estão implementados e testados em memória;
-- decisão 8 bloqueia o contrato financeiro definitivo, embora a faixa provisória `Numeric(18,2)` permita implementar e testar;
-- decisão 10 bloqueia ampliação de atributos e importação de veículos;
-- decisões 2, 3, 4, 6, 7 e 9 bloqueiam, respectivamente, expurgo/LGPD/Marco Civil, validação PF/PJ, CRUD definitivo de fornecedores, revogação por operador, multi-tenancy/RLS e vínculo fornecedor-produto.
+- **1 — Preço mestre:** manter o preço digitado e congelado no item do orçamento, sem preço mestre em `Produto`.
+- **3 — Cliente:** manter `cliente_nome` como texto livre, sem CPF/CNPJ e sem cadastro formal de clientes nesta etapa.
+- **4 — Fornecedores:** manter `nome` e controle de ativação, sem campos adicionais nesta etapa.
+- **5 — Status de orçamento:** manter a Opção A já aprovada e implementada.
+- **6 — Revogação de compatibilidade:** somente `administrador` pode revogar; `operador` permanece sem `compatibilidade:revogar`.
+- **7 — Arquitetura:** adotar single-tenant, com uma loja por instalação/base de dados. Não implementar multi-tenancy nem RLS nesta etapa. Uma futura expansão deverá ser tratada como evolução arquitetural específica.
+- **8 — Moeda e arredondamento:** adotar BRL, duas casas decimais e `ROUND_HALF_UP`. A aplicação deverá aplicar essa regra consistentemente em futuras alterações de cálculo. Nenhuma alteração de código foi feita nesta tarefa.
+- **9 — Fornecedor ↔ produto:** não criar vínculo nesta etapa.
+- **10 — Veículos:** manter os atributos atuais (`marca`, `modelo`, `versao`, `ano_inicio`, `ano_fim`).
+
+**Decisão 2 — aberta:**
+
+Manter aberta para definição jurídica e de negócio sobre retenção, bases legais e responsabilidades. Não implementar expurgo, exclusão ou anonimização automática. Não declarar conformidade jurídica sem validação adequada.
+
+Efeitos do registro:
+- decisão 1 encerrada: preço permanece digitado e congelado no item; preenchimento automático, histórico de preço e relatórios de margem continuam não implementados;
+- decisão 3 encerrada: `cliente_nome` permanece texto livre; validação PF/PJ e cadastro formal não são implementados nesta etapa;
+- decisão 4 encerrada: fornecedores permanecem com `nome` e controle de ativação; CNPJ, contato e endereço não são adicionados nesta etapa;
+- decisão 5 encerrada: `PATCH /status` e a imutabilidade de aprovado seguem a Opção A implementada e testada;
+- decisão 6 encerrada: somente `administrador` revoga compatibilidades;
+- decisão 7 encerrada: modelo single-tenant; multi-tenancy e RLS não são implementados nesta etapa;
+- decisão 8 encerrada: o contrato financeiro adota BRL, duas casas decimais e `ROUND_HALF_UP`; eventual ajuste de código para aplicar a regra explicitamente será feito em alteração futura autorizada;
+- decisão 9 encerrada: não há vínculo fornecedor ↔ produto nesta etapa;
+- decisão 10 encerrada: atributos atuais mantidos; ampliação e importação de veículos continuam não implementadas;
+- decisão 2 aberta: continua bloqueando expurgo/anonimização, política de privacidade e declaração de conformidade.
 
 ---
 
@@ -1471,7 +1496,7 @@ Itens bloqueados por decisão:
 - **TRUNCATE:** trigger de linha não protege contra `TRUNCATE`; a proteção depende do trigger `BEFORE TRUNCATE` e dos grants. Testar os dois caminhos.
 - **Histórico de veículos:** a tabela nova precisa participar dos triggers, do downgrade e dos testes; esquecê-la deixa desativações de veículo sem trilha.
 - **Desativação de referência:** bloquear com produto ativo pode exigir reorganização operacional; a mensagem de erro deve indicar os produtos vinculados sem expor dados desnecessários.
-- **Estouro numérico:** os limites de quantidade e preço são técnicos e provisórios; se a decisão de moeda/precisão mudar, o schema e os testes precisam ser revistos.
+- **Estouro numérico:** os limites de quantidade e preço são técnicos e provisórios; se a decisão 8 for revista, o schema e os testes precisam ser revistos.
 - **Duplicidade de item:** permitir duas linhas do mesmo produto pode gerar totais repetidos por escolha do operador; não há consolidação automática.
 - **Código de barras duplicado:** o banco não impõe unicidade e a consulta exata retorna o menor ID; isso é limitação preexistente, não resolvida nesta fase.
 - **Permissões em dois lugares:** o seed SQL e o mapa em memória podem divergir; teste de paridade é obrigatório.
@@ -1479,9 +1504,9 @@ Itens bloqueados por decisão:
 - **Contagem de testes histórica:** números anteriores não provam execução atual. Nenhum teste foi executado nesta revisão.
 - **Documentação desatualizada:** trecho de `INSTRUCOES.md` sobre revisão `0001` precisa de correção futura, sem alterar `INSTRUCOES.md` nesta etapa.
 - **Ambiente de teste:** suíte destrutiva exige opt-in explícito e restauração do schema.
-- **Preço sem regra de negócio:** pendência humana para evitar invenção.
-- **Edição de orçamento aprovado:** permitir alteração irrestrita destruiria a confiança no documento comercial; a proteção provisória bloqueia edição até decisão.
-- **Criação de orçamento:** aceitar somente `rascunho` evita nascer aprovado, mas o fluxo completo depende da decisão 5.
+- **Preço sem regra de negócio:** decisão 1 encerrada mantendo o preço digitado e congelado no item; não há preenchimento automático nem relatório de margem nesta etapa.
+- **Edição de orçamento aprovado:** permitir alteração irrestrita destruiria a confiança no documento comercial; a proteção segue a decisão 5 (Opção A).
+- **Criação de orçamento:** aceitar somente `rascunho` evita nascer aprovado; o fluxo completo segue a decisão 5 (Opção A), já implementada.
 - **Versionamento em JSONB:** aumenta armazenamento e exige cuidado com tamanho e índices; não substitui os itens normalizados.
 - **Triggers e permissões:** exigem role administrativa e podem complicar testes; a ausência de trigger deixa o histórico vulnerável a `UPDATE`/`DELETE`/`TRUNCATE`.
 - **CSP e headers em `StaticFiles`:** scripts, estilos ou handlers inline quebrariam a política; `StaticFiles` exige middleware HTTP em `main.py` para emitir CSP e `Cache-Control`.
@@ -1537,7 +1562,7 @@ A implementação futura só poderá ser considerada concluída quando:
 - **Backups anteriores preservados:** `C:\Users\Lenovo Inc\AppData\Local\Temp\macchina-design-auditoria-20261202-121239.md`, `C:\Users\Lenovo Inc\AppData\Local\Temp\macchina-design-revisao-20261202-120001.md` e `C:\Users\Lenovo Inc\AppData\Local\Temp\macchina-design-backup-20261202-113602.md`.
 - **Correções realizadas:** 21 problemas na v3 (§2.6) + 12 problemas adicionais na v4 (§2.7), com detalhamento nas seções afetadas.
 - **Segunda leitura independente:** registrada em §2.8.
-- **Decisões humanas pendentes:** 10 itens em §12.3, com alternativas, impacto, bloqueios e momento decisório.
+- **Decisões humanas:** 10 itens em §12.3 na etapa de design; o registro final de 2026-12-07 encerrou 9 e manteve a decisão 2 aberta.
 - **Testes especificados:** §9.1 a §9.5; nenhum foi executado nesta auditoria documental. As contagens históricas não são evidência atual.
 - **Validação documental de encerramento:** conferência de UTF-8, estrutura Markdown, cabeçalhos e referências internas, comparação do manifesto SHA-256, revisão de `git status --short` e do diff para confirmar que somente este documento foi alterado no projeto.
 - **Código alterado:** nenhum.

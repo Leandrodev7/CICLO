@@ -320,15 +320,19 @@ function formatarData(valor) {
   });
 }
 
+const FORMATADOR_MOEDA = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 function formatarValor(valor) {
   const numero = Number(valor);
   if (!Number.isFinite(numero)) {
     return "—";
   }
-  return numero.toLocaleString("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  return FORMATADOR_MOEDA.format(numero);
 }
 
 function decimalTexto(valor) {
@@ -433,6 +437,16 @@ async function api(caminho, opcoes = {}) {
   }
 
   if (!resposta.ok) {
+    const exigeTroca =
+      resposta.status === 403 &&
+      corpo &&
+      Array.isArray(corpo.detail) &&
+      corpo.detail.some(
+        (item) => item && item.type === "password_change_required"
+      );
+    if (exigeTroca) {
+      mostrarTrocaSenha();
+    }
     throw new ErroApi(descreverErro(corpo, resposta.status), resposta.status, corpo);
   }
   return corpo;
@@ -549,11 +563,18 @@ async function abrirHistorico(titulo, url, colunas) {
 /* ------------------------------------------------------------------ */
 
 const elLogin = document.getElementById("tela-login");
+const elTrocaSenha = document.getElementById("tela-troca-senha");
 const elAplicacao = document.getElementById("aplicacao");
 const elFormLogin = document.getElementById("form-login");
 const elLoginUsuario = document.getElementById("login-usuario");
 const elLoginSenha = document.getElementById("login-senha");
 const elBotaoLogin = document.getElementById("botao-login");
+const elFormTrocaSenha = document.getElementById("form-troca-senha");
+const elTrocaSenhaAtual = document.getElementById("troca-senha-atual");
+const elTrocaSenhaNova = document.getElementById("troca-senha-nova");
+const elTrocaSenhaConfirmar = document.getElementById("troca-senha-confirmar");
+const elBotaoTrocarSenha = document.getElementById("botao-trocar-senha");
+const elBotaoCancelarTroca = document.getElementById("botao-cancelar-troca");
 const elBotaoSair = document.getElementById("botao-sair");
 const elSessaoUsuario = document.getElementById("sessao-usuario");
 const elNavegacao = document.getElementById("navegacao");
@@ -631,6 +652,7 @@ async function renderizarSecao() {
 
 function mostrarLogin() {
   elAplicacao.hidden = true;
+  elTrocaSenha.hidden = true;
   elLogin.hidden = false;
   elNavegacao.replaceChildren();
   elConteudo.replaceChildren();
@@ -638,8 +660,22 @@ function mostrarLogin() {
   elLoginUsuario.focus();
 }
 
+function mostrarTrocaSenha() {
+  elLogin.hidden = true;
+  elAplicacao.hidden = true;
+  elTrocaSenha.hidden = false;
+  elNavegacao.replaceChildren();
+  elConteudo.replaceChildren();
+  elSessaoUsuario.textContent = "";
+  elTrocaSenhaAtual.value = "";
+  elTrocaSenhaNova.value = "";
+  elTrocaSenhaConfirmar.value = "";
+  elTrocaSenhaAtual.focus();
+}
+
 function mostrarAplicacao() {
   elLogin.hidden = true;
+  elTrocaSenha.hidden = true;
   elAplicacao.hidden = false;
   elSessaoUsuario.textContent = `${estado.usuario.login} · ${estado.usuario.papel}`;
   construirNavegacao();
@@ -685,12 +721,46 @@ elFormLogin.addEventListener("submit", async (evento) => {
       estado.token = dados.token;
       estado.usuario = await api("/auth/me");
       elLoginSenha.value = "";
-      mostrarAplicacao();
-      avisar(`Bem-vindo, ${estado.usuario.login}.`, "ok");
+      if (estado.usuario.deve_trocar_senha) {
+        mostrarTrocaSenha();
+        avisar("Defina uma nova senha para continuar.", "ok");
+      } else {
+        mostrarAplicacao();
+        avisar(`Bem-vindo, ${estado.usuario.login}.`, "ok");
+      }
     } catch (erro) {
       avisar(mensagemDeErro(erro), "erro");
     }
   });
+});
+
+elFormTrocaSenha.addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const senhaAtual = elTrocaSenhaAtual.value;
+  const novaSenha = elTrocaSenhaNova.value;
+  if (novaSenha !== elTrocaSenhaConfirmar.value) {
+    avisar("A confirmação não confere com a nova senha.", "erro");
+    return;
+  }
+
+  await comBotao(elBotaoTrocarSenha, async () => {
+    try {
+      const dados = await api("/auth/trocar-senha", {
+        metodo: "POST",
+        corpo: { senha_atual: senhaAtual, nova_senha: novaSenha },
+      });
+      estado.token = dados.token;
+      estado.usuario = await api("/auth/me");
+      mostrarAplicacao();
+      avisar("Senha atualizada.", "ok");
+    } catch (erro) {
+      avisar(mensagemDeErro(erro), "erro");
+    }
+  });
+});
+
+elBotaoCancelarTroca.addEventListener("click", () => {
+  sair();
 });
 
 elBotaoSair.addEventListener("click", () => {
@@ -753,6 +823,13 @@ function opcoesProdutos(produtos) {
         ? `${produto.sku} — ${produto.nome} (inativo)`
         : `${produto.sku} — ${produto.nome}`,
   }));
+}
+
+function normalizarBuscaProduto(valor) {
+  return String(valor || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR");
 }
 
 /* ------------------------------------------------------------------ */
@@ -1477,6 +1554,51 @@ async function renderEstoque() {
     return produto ? `${produto.sku} — ${produto.nome}` : `Produto ${id}`;
   };
 
+  function filtrarProdutosPorNome(
+    campoBusca,
+    selectProduto,
+    statusBusca,
+    rotuloVazio,
+    aoAlterarSelecao
+  ) {
+    const valorAnterior = selectProduto.value;
+    const termo = normalizarBuscaProduto(campoBusca.value.trim());
+    const encontrados = produtos.filter((produto) =>
+      normalizarBuscaProduto(produto.nome).includes(termo)
+    );
+    const opcoes = [
+      { valor: "", rotulo: rotuloVazio },
+      ...opcoesProdutos(encontrados),
+    ];
+
+    selectProduto.replaceChildren(
+      ...opcoes.map((opcao) =>
+        criar("option", { value: opcao.valor, texto: opcao.rotulo })
+      )
+    );
+    if (
+      encontrados.some(
+        (produto) => String(produto.id) === valorAnterior
+      )
+    ) {
+      selectProduto.value = valorAnterior;
+    }
+
+    statusBusca.textContent = termo
+      ? encontrados.length === 1
+        ? "1 peça encontrada."
+        : `${encontrados.length} peças encontradas.`
+      : encontrados.length === 1
+        ? "1 peça disponível."
+        : `${encontrados.length} peças disponíveis.`;
+    if (
+      selectProduto.value !== valorAnterior
+      && typeof aoAlterarSelecao === "function"
+    ) {
+      aoAlterarSelecao();
+    }
+  }
+
   const faixa = resumo
     ? criar(
         "div",
@@ -1502,6 +1624,16 @@ async function renderEstoque() {
     [{ valor: "", rotulo: "Selecione o produto" }, ...opcoesProdutos(produtos)],
     ""
   );
+  selectProdutoMov.required = true;
+  const campoBuscaMov = entrada({
+    name: "buscar_produto_mov",
+    autoComplete: "off",
+    placeholder: "Digite parte do nome da peça",
+  });
+  const statusBuscaMov = criar("p", {
+    classe: "ajuda",
+    atributos: { role: "status", "aria-live": "polite" },
+  });
   const selectTipo = selecao(
     "tipo",
     opcoesTipoMovimentacao(),
@@ -1534,17 +1666,133 @@ async function renderEstoque() {
     step: 1,
   });
 
+  let saldoAtualMov = null;
+  let erroConsultaSaldoMov = null;
+  let consultaSaldoMov = 0;
+  let enviandoMovimentacao = false;
+  const statusSaldoMov = criar("p", {
+    classe: "ajuda",
+    atributos: { role: "status", "aria-live": "polite" },
+  });
+  const botaoRegistrarMov = botao("Registrar movimentação", {
+    classeExtra: "botao--principal",
+    tipo: "submit",
+    disabled: true,
+  });
+
+  function atualizarControlesMov() {
+    const produtoSelecionado = Boolean(selectProdutoMov.value);
+    const textoQuantidade = campoQuantidade.value.trim();
+    const quantidade = Number(textoQuantidade);
+    const permiteZero =
+      selectTipo.value === "ajuste" || selectTipo.value === "inventario";
+    const quantidadeValida =
+      textoQuantidade !== ""
+      && Number.isInteger(quantidade)
+      && quantidade >= (permiteZero ? 0 : 1);
+    const baixaValida =
+      selectTipo.value !== "saida"
+      || (
+        saldoAtualMov !== null
+        && saldoAtualMov > 0
+        && quantidade <= saldoAtualMov
+      );
+
+    botaoRegistrarMov.disabled =
+      enviandoMovimentacao
+      || !produtoSelecionado
+      || !quantidadeValida
+      || !baixaValida;
+
+    if (!produtoSelecionado) {
+      statusSaldoMov.textContent =
+        "Selecione uma peça para consultar o saldo antes da movimentação.";
+    } else if (erroConsultaSaldoMov) {
+      statusSaldoMov.textContent =
+        `Não foi possível consultar o saldo: ${erroConsultaSaldoMov}`;
+    } else if (saldoAtualMov === null) {
+      statusSaldoMov.textContent = "Consultando saldo disponível…";
+    } else if (saldoAtualMov === 0) {
+      statusSaldoMov.textContent =
+        "Saldo disponível: 0. Baixas estão indisponíveis para esta peça.";
+    } else if (
+      selectTipo.value === "saida"
+      && textoQuantidade !== ""
+      && quantidade > saldoAtualMov
+    ) {
+      statusSaldoMov.textContent =
+        `Saldo disponível: ${saldoAtualMov}. A quantidade solicitada excede o saldo.`;
+    } else {
+      statusSaldoMov.textContent =
+        `Saldo disponível: ${saldoAtualMov} unidade(s).`;
+    }
+  }
+
+  async function atualizarSaldoMov() {
+    const produtoId = selectProdutoMov.value;
+    const consultaAtual = ++consultaSaldoMov;
+    saldoAtualMov = null;
+    erroConsultaSaldoMov = null;
+
+    if (!produtoId) {
+      atualizarControlesMov();
+      return;
+    }
+
+    atualizarControlesMov();
+    try {
+      const saldo = await api(`/estoque/produto/${produtoId}`);
+      if (consultaAtual !== consultaSaldoMov) {
+        return;
+      }
+      saldoAtualMov = Number(saldo.saldo);
+      atualizarControlesMov();
+    } catch (erro) {
+      if (consultaAtual !== consultaSaldoMov) {
+        return;
+      }
+      erroConsultaSaldoMov = mensagemDeErro(erro);
+      atualizarControlesMov();
+    }
+  }
+
+  selectProdutoMov.addEventListener("change", atualizarSaldoMov);
+  selectTipo.addEventListener("change", atualizarControlesMov);
+  campoQuantidade.addEventListener("input", atualizarControlesMov);
+  campoBuscaMov.addEventListener("input", () =>
+    filtrarProdutosPorNome(
+      campoBuscaMov,
+      selectProdutoMov,
+      statusBuscaMov,
+      "Selecione o produto",
+      atualizarSaldoMov
+    )
+  );
+  filtrarProdutosPorNome(
+    campoBuscaMov,
+    selectProdutoMov,
+    statusBuscaMov,
+    "Selecione o produto"
+  );
+  atualizarControlesMov();
+
   const formularioMovimento = criar(
     "form",
     {},
     criar(
       "div",
       { classe: "grade-campos" },
+      campo(
+        "Pesquisar peça por nome",
+        campoBuscaMov,
+        "A busca ignora diferenças entre maiúsculas e acentos."
+      ),
       campo("Produto", selectProdutoMov),
       campo("Tipo", selectTipo),
       campo("Quantidade", campoQuantidade),
       campo("Motivo", campoMotivo)
     ),
+    criar("div", { classe: "resultado-consulta" }, statusBuscaMov, statusSaldoMov),
     criar(
       "div",
       { classe: "grade-campos" },
@@ -1566,53 +1814,95 @@ async function renderEstoque() {
         classeExtra: "botao--secundario",
         eventos: { click: () => (campoChave.value = gerarChaveOperacao()) },
       }),
-      botao("Registrar movimentação", {
-        classeExtra: "botao--principal",
-        tipo: "submit",
-      })
+      botaoRegistrarMov
     )
   );
 
   formularioMovimento.addEventListener("submit", async (evento) => {
     evento.preventDefault();
+    if (enviandoMovimentacao) {
+      return;
+    }
+    const quantidade = Number(campoQuantidade.value);
+    if (
+      selectTipo.value === "saida"
+      && (
+        saldoAtualMov === null
+        || saldoAtualMov <= 0
+        || quantidade > saldoAtualMov
+      )
+    ) {
+      avisar(
+        "A baixa exige saldo disponível e quantidade dentro do saldo atual.",
+        "erro"
+      );
+      await atualizarSaldoMov();
+      return;
+    }
     const botaoEnvio = formularioMovimento.querySelector(
       'button[type="submit"]'
     );
-    await comBotao(botaoEnvio, async () => {
-      try {
-        const movimentacao = await api("/estoque/movimentacoes", {
-          metodo: "POST",
-          corpo: {
-            produto_id: Number(selectProdutoMov.value),
-            tipo: selectTipo.value,
-            quantidade: Number(campoQuantidade.value),
-            motivo: campoMotivo.value.trim(),
-            chave_operacao: campoChave.value.trim(),
-            movimentacao_origem_id: numeroOuNulo(campoOrigem.value),
-          },
-        });
-        avisar(
-          `Movimentação registrada. Saldo posterior: ${movimentacao.saldo_posterior}.`,
-          "ok"
-        );
-        renderizarSecao();
-      } catch (erro) {
-        avisar(mensagemDeErro(erro), "erro");
-      }
-    });
+    enviandoMovimentacao = true;
+    atualizarControlesMov();
+    try {
+      await comBotao(botaoEnvio, async () => {
+        try {
+          const movimentacao = await api("/estoque/movimentacoes", {
+            metodo: "POST",
+            corpo: {
+              produto_id: Number(selectProdutoMov.value),
+              tipo: selectTipo.value,
+              quantidade: Number(campoQuantidade.value),
+              motivo: campoMotivo.value.trim(),
+              chave_operacao: campoChave.value.trim(),
+              movimentacao_origem_id: numeroOuNulo(campoOrigem.value),
+            },
+          });
+          avisar(
+            `Movimentação registrada. Saldo posterior: ${movimentacao.saldo_posterior}.`,
+            "ok"
+          );
+          renderizarSecao();
+        } catch (erro) {
+          avisar(mensagemDeErro(erro), "erro");
+          await atualizarSaldoMov();
+        }
+      });
+    } finally {
+      enviandoMovimentacao = false;
+      atualizarControlesMov();
+    }
   });
 
+  const campoBuscaConsulta = entrada({
+    name: "buscar_produto_saldo",
+    autoComplete: "off",
+    placeholder: "Digite parte do nome da peça",
+  });
+  const statusBuscaConsulta = criar("p", {
+    classe: "ajuda",
+    atributos: { role: "status", "aria-live": "polite" },
+  });
   const selectProdutoConsulta = selecao(
     "produto_consulta",
     [{ valor: "", rotulo: "Selecione o produto" }, ...opcoesProdutos(produtos)],
     ""
   );
+  selectProdutoConsulta.required = true;
   const resultadoConsulta = criar("div", { classe: "resultado-consulta" });
 
-  async function consultarSaldo() {
+  async function consultarSaldo(notificarSemSelecao = true) {
     const produtoId = selectProdutoConsulta.value;
     if (!produtoId) {
-      avisar("Selecione um produto.", "erro");
+      resultadoConsulta.replaceChildren(
+        criar("p", {
+          classe: "ajuda",
+          texto: "Selecione uma peça para consultar o saldo.",
+        })
+      );
+      if (notificarSemSelecao) {
+        avisar("Selecione um produto.", "erro");
+      }
       return;
     }
     resultadoConsulta.replaceChildren(carregandoBloco());
@@ -1629,6 +1919,25 @@ async function renderEstoque() {
       resultadoConsulta.replaceChildren(alerta(mensagemDeErro(erro)));
     }
   }
+
+  campoBuscaConsulta.addEventListener("input", () =>
+    filtrarProdutosPorNome(
+      campoBuscaConsulta,
+      selectProdutoConsulta,
+      statusBuscaConsulta,
+      "Selecione o produto",
+      () => consultarSaldo(false)
+    )
+  );
+  selectProdutoConsulta.addEventListener("change", () =>
+    consultarSaldo(false)
+  );
+  filtrarProdutosPorNome(
+    campoBuscaConsulta,
+    selectProdutoConsulta,
+    statusBuscaConsulta,
+    "Selecione o produto"
+  );
 
   async function conferirEstoque() {
     const produtoId = selectProdutoConsulta.value;
@@ -1684,8 +1993,14 @@ async function renderEstoque() {
       criar(
         "div",
         { classe: "grade-campos" },
+        campo(
+          "Pesquisar peça por nome",
+          campoBuscaConsulta,
+          "A busca ignora diferenças entre maiúsculas e acentos."
+        ),
         campo("Produto", selectProdutoConsulta)
       ),
+      statusBuscaConsulta,
       criar("div", { classe: "acoes-formulario" }, ...acoesConsulta),
       resultadoConsulta
     )
@@ -2117,6 +2432,7 @@ async function renderVeiculos() {
         return [
           veiculo ? descricaoVeiculo(veiculo) : `Veículo ${registro.veiculo_id}`,
           registro.fonte,
+          registro.observacao || "—",
           formatarData(registro.confirmado_em),
           etiquetaAtivo(registro.ativo),
           { conteudo: criar("div", { classe: "acoes-tabela" }, ...acoes) },
@@ -2125,7 +2441,7 @@ async function renderVeiculos() {
 
       containerCompat.replaceChildren(
         tabela(
-          ["Veículo", "Fonte", "Confirmado em", "Situação", "Ações"],
+          ["Veículo", "Fonte", "Observação", "Confirmado em", "Situação", "Ações"],
           linhas,
           "Nenhuma compatibilidade confirmada para este produto."
         )
@@ -2377,7 +2693,7 @@ function abrirFormularioOrcamento(orcamento, produtos, aoSalvar) {
     },
   });
 
-  formulario.append(
+  anexarFilhos(formulario, [
     criar(
       "div",
       { classe: "grade-campos" },
@@ -2401,9 +2717,9 @@ function abrirFormularioOrcamento(orcamento, produtos, aoSalvar) {
     totalEl,
     criar("p", {
       classe: "ajuda",
-      texto: "Valores sem símbolo monetário: moeda e precisão permanecem pendentes de decisão.",
-    })
-  );
+      texto: "Valores em reais (BRL), com duas casas decimais.",
+    }),
+  ]);
 
   if (orcamento && orcamento.itens.length) {
     for (const item of orcamento.itens) {

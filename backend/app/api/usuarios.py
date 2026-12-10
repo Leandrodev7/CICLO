@@ -30,6 +30,9 @@ def _resposta(usuario: dict) -> dict:
         "ativo": usuario["ativo"],
         "papel": usuario["papel"],
         "permissoes": sorted(usuario["permissoes"]),
+        "deve_trocar_senha": bool(
+            usuario.get("deve_trocar_senha", False)
+        ),
     }
 
 

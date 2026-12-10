@@ -99,6 +99,50 @@ class TestArquivosFrontend(unittest.TestCase):
             bloco.index("carregarCompatibilidades()"),
         )
 
+    def test_formulario_de_orcamento_nao_anexa_texto_null(self):
+        js = _ler("app.js")
+        bloco = js.split("function abrirFormularioOrcamento", 1)[1].split(
+            'const cancelar = botao("Cancelar"', 1
+        )[0]
+
+        self.assertIn("anexarFilhos(formulario, [", bloco)
+        self.assertNotIn("formulario.append(", bloco)
+
+    def test_lista_de_compatibilidade_exibe_observacao(self):
+        js = _ler("app.js")
+        bloco = js.split(
+            "const dados = await api(`/compatibilidade/produtos/${produtoId}`);",
+            1,
+        )[1].split("selectProdutoCompat.addEventListener", 1)[0]
+
+        self.assertIn('registro.observacao || "—"', bloco)
+        self.assertIn('"Observação"', bloco)
+
+    def test_valores_monetarios_usam_real_brasileiro(self):
+        js = _ler("app.js")
+        bloco = js.split("function formatarValor", 1)[1].split(
+            "function decimalTexto", 1
+        )[0]
+
+        self.assertIn('style: "currency"', js)
+        self.assertIn('currency: "BRL"', js)
+        self.assertIn("FORMATADOR_MOEDA.format(numero)", bloco)
+        self.assertNotIn("toLocaleString", bloco)
+        self.assertNotIn(
+            "moeda e precisão permanecem pendentes de decisão", js
+        )
+
+    def test_troca_de_senha_obrigatoria_tem_tela_e_fluxo(self):
+        html = _ler("index.html")
+        js = _ler("app.js")
+
+        self.assertIn('id="tela-troca-senha"', html)
+        self.assertIn('id="form-troca-senha"', html)
+        self.assertIn('"/auth/trocar-senha"', js)
+        self.assertIn("deve_trocar_senha", js)
+        self.assertIn("password_change_required", js)
+        self.assertIn("mostrarTrocaSenha()", js)
+
     def test_arquivos_obrigatorios_existem(self):
         for nome in ("index.html", "styles.css", "app.js"):
             with self.subTest(nome=nome):

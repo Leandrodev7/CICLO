@@ -17,7 +17,11 @@ class UltimoAdministradorAtivoError(Exception):
 
 class RepositorioIdentidade(Protocol):
     def criar_usuario(
-        self, login: str, senha_hash: str, papel: str
+        self,
+        login: str,
+        senha_hash: str,
+        papel: str,
+        deve_trocar_senha: bool = False,
     ) -> dict:
         ...
 
@@ -67,6 +71,12 @@ class RepositorioIdentidade(Protocol):
     def pode_tentar_login(self, chave: str) -> bool:
         ...
 
+    def bloquear_tentativas_login(self, chave: str) -> None:
+        ...
+
+    def desbloquear_tentativas_login(self, chave: str) -> None:
+        ...
+
     def registrar_falha_login(self, chave: str) -> None:
         ...
 
@@ -101,7 +111,11 @@ class RepositorioIdentidadeEmMemoria:
         self._limitador = LimitadorTentativas()
 
     def criar_usuario(
-        self, login: str, senha_hash: str, papel: str
+        self,
+        login: str,
+        senha_hash: str,
+        papel: str,
+        deve_trocar_senha: bool = False,
     ) -> dict:
         with self._trava:
             login_normalizado = login.strip().casefold()
@@ -113,6 +127,7 @@ class RepositorioIdentidadeEmMemoria:
                 "login": login_normalizado,
                 "senha_hash": senha_hash,
                 "ativo": True,
+                "deve_trocar_senha": deve_trocar_senha,
                 "papel": papel,
                 "permissoes": permissoes_do_papel(papel),
             }
@@ -189,6 +204,7 @@ class RepositorioIdentidadeEmMemoria:
             if registro is None:
                 return None
             registro["senha_hash"] = senha_hash
+            registro["deve_trocar_senha"] = False
             self.revogar_sessoes_usuario(usuario_id)
             return deepcopy(registro)
 
@@ -241,6 +257,12 @@ class RepositorioIdentidadeEmMemoria:
 
     def pode_tentar_login(self, chave: str) -> bool:
         return self._limitador.pode_tentar(chave)
+
+    def bloquear_tentativas_login(self, chave: str) -> None:
+        self._trava.acquire()
+
+    def desbloquear_tentativas_login(self, chave: str) -> None:
+        self._trava.release()
 
     def registrar_falha_login(self, chave: str) -> None:
         self._limitador.registrar_falha(chave)

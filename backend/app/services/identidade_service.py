@@ -33,7 +33,10 @@ def criar_usuario(
 ) -> dict:
     _exigir_autoridade(usuario_atual)
     return repositorio.criar_usuario(
-        dados.login, dados.senha_hash(), dados.papel
+        dados.login,
+        dados.senha_hash(),
+        dados.papel,
+        deve_trocar_senha=True,
     )
 
 

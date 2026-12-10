@@ -79,6 +79,9 @@ class Usuario(Base):
     ativo: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true")
     )
+    deve_trocar_senha: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     papel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     criado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

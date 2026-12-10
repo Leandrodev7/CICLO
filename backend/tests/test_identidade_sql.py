@@ -3,6 +3,7 @@ import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -303,6 +304,116 @@ class TestRepositorioIdentidadeSQL(unittest.TestCase):
         self.sessao.commit()
 
         self.assertTrue(self.repositorio.pode_tentar_login(chave))
+
+
+@unittest.skipUnless(
+    TEM_SQLALCHEMY and TEM_PSYCOPG and URL_TESTE and TESTES_BANCO_HABILITADOS,
+    MOTIVO_PENDENTE,
+)
+class TestConcorrenciaLoginPostgreSQL(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.url_teste_validada = validar_url_de_teste(
+            URL_TESTE, carregar_configuracao().url or ""
+        )
+        validar_identidade_banco(cls.url_teste_validada)
+
+    def setUp(self):
+        from sqlalchemy import MetaData, create_engine, text
+        from app.models.identidade import TentativaLogin
+
+        self.engine = create_engine(
+            self.url_teste_validada, pool_size=10, max_overflow=0
+        )
+        self.schema = f"teste_login_{uuid4().hex}"
+        self.schema_sql = self.engine.dialect.identifier_preparer.quote(
+            self.schema
+        )
+        schema_criado = False
+        try:
+            with self.engine.begin() as conexao:
+                conexao.execute(text(f"CREATE SCHEMA {self.schema_sql}"))
+                schema_criado = True
+                metadados = MetaData()
+                TentativaLogin.__table__.to_metadata(
+                    metadados, schema=self.schema
+                )
+                metadados.create_all(conexao)
+        except Exception:
+            try:
+                if schema_criado:
+                    with self.engine.begin() as conexao:
+                        conexao.execute(
+                            text(
+                                f"DROP SCHEMA IF EXISTS {self.schema_sql} CASCADE"
+                            )
+                        )
+            finally:
+                self.engine.dispose()
+            raise
+
+    def tearDown(self):
+        from sqlalchemy import text
+
+        try:
+            with self.engine.begin() as conexao:
+                conexao.execute(
+                    text(f"DROP SCHEMA IF EXISTS {self.schema_sql} CASCADE")
+                )
+        finally:
+            self.engine.dispose()
+
+    def test_limite_login_serializa_falhas_concorrentes_no_postgresql(self):
+        from sqlalchemy import text
+        from sqlalchemy.orm import Session
+
+        from app.repositories.identidade_sql import RepositorioIdentidadeSQL
+
+        quantidade = 10
+        barreira = threading.Barrier(quantidade)
+        chave = f"teste-concorrencia-{uuid4()}|127.0.0.1"
+        resultados = []
+        portas_conexao = []
+        erros = []
+        trava = threading.Lock()
+
+        def tentar():
+            sessao = Session(self.engine)
+            repositorio = RepositorioIdentidadeSQL(sessao)
+            try:
+                sessao.execute(text(f"SET search_path TO {self.schema_sql}, public"))
+                porta = sessao.scalar(text("SELECT inet_server_port()"))
+                with trava:
+                    portas_conexao.append(porta)
+                barreira.wait(timeout=20)
+                repositorio.bloquear_tentativas_login(chave)
+                try:
+                    permitido = repositorio.pode_tentar_login(chave)
+                    if permitido:
+                        repositorio.registrar_falha_login(chave)
+                    with trava:
+                        resultados.append(permitido)
+                finally:
+                    repositorio.desbloquear_tentativas_login(chave)
+            except Exception as erro:
+                with trava:
+                    erros.append(erro)
+            finally:
+                repositorio.fechar()
+                sessao.close()
+
+        threads = [threading.Thread(target=tentar) for _ in range(quantidade)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=30)
+
+        self.assertFalse(any(thread.is_alive() for thread in threads))
+        self.assertEqual(erros, [])
+        self.assertEqual(resultados.count(True), 5)
+        self.assertEqual(resultados.count(False), 5)
+        self.assertEqual(portas_conexao, [55432] * quantidade)
 
 
 if __name__ == "__main__":

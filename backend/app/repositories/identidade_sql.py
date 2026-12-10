@@ -5,7 +5,6 @@ from typing import Optional
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from app.db.session import criar_sessao
 from app.models.identidade import Papel, Sessao, TentativaLogin, Usuario
 from app.repositories.identidade_repository import (
     UltimoAdministradorAtivoError,
@@ -32,18 +31,27 @@ def _hash_chave(chave: str) -> str:
     return hashlib.sha256(chave.encode("utf-8")).hexdigest()
 
 
+def _id_lock_tentativas(chave: str) -> int:
+    digest = hashlib.sha256(chave.encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], byteorder="big", signed=True)
+
+
 class RepositorioIdentidadeSQL:
-    def __init__(self, sessao=None):
-        self._sessao = sessao if sessao is not None else criar_sessao()
-        self._gerencia_sessao = sessao is None
+    def __init__(self, sessao):
+        self._sessao = sessao
 
     def criar_usuario(
-        self, login: str, senha_hash: str, papel: str
+        self,
+        login: str,
+        senha_hash: str,
+        papel: str,
+        deve_trocar_senha: bool = False,
     ) -> dict:
         papel_registro = self._papel(papel)
         usuario = Usuario(
             login=login.strip().casefold(),
             senha_hash=senha_hash,
+            deve_trocar_senha=deve_trocar_senha,
             papel_id=papel_registro.id,
         )
         self._sessao.add(usuario)
@@ -154,6 +162,7 @@ class RepositorioIdentidadeSQL:
         if usuario is None:
             return None
         usuario.senha_hash = senha_hash
+        usuario.deve_trocar_senha = False
         self._revogar_sessoes(usuario_id)
         self._sessao.commit()
         self._sessao.refresh(usuario)
@@ -220,6 +229,20 @@ class RepositorioIdentidadeSQL:
         )
         return total < LIMITE_TENTATIVAS
 
+    def bloquear_tentativas_login(self, chave: str) -> None:
+        """Serializa a decisão e o registro de falhas entre processos."""
+        self._sessao.execute(
+            text("SELECT pg_advisory_xact_lock(CAST(:chave AS bigint))"),
+            {"chave": _id_lock_tentativas(chave)},
+        )
+
+    def desbloquear_tentativas_login(self, chave: str) -> None:
+        # O lock é transacional: liberar a transação também o libera. Métodos
+        # de registro/limpeza já fazem commit; caminhos bloqueados ou com erro
+        # precisam de rollback para não manter o lock até o fechamento tardio.
+        if self._sessao.in_transaction():
+            self._sessao.rollback()
+
     def registrar_falha_login(self, chave: str) -> None:
         agora = _agora()
         try:
@@ -253,8 +276,7 @@ class RepositorioIdentidadeSQL:
             raise
 
     def fechar(self) -> None:
-        if self._gerencia_sessao:
-            self._sessao.close()
+        self._sessao.close()
 
     def _papel(self, codigo: str) -> Papel:
         papel = self._sessao.scalar(select(Papel).where(Papel.codigo == codigo))
@@ -279,6 +301,7 @@ class RepositorioIdentidadeSQL:
             "login": usuario.login,
             "senha_hash": usuario.senha_hash,
             "ativo": usuario.ativo,
+            "deve_trocar_senha": bool(usuario.deve_trocar_senha),
             "papel": usuario.papel.codigo,
             "permissoes": {
                 permissao.codigo for permissao in usuario.papel.permissoes

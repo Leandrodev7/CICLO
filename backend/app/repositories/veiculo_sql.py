@@ -4,7 +4,6 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.db.session import criar_sessao
 from app.models.operacoes import (
     Compatibilidade,
     CompatibilidadeHistorico,
@@ -42,9 +41,8 @@ def _escapar_like(termo: str) -> str:
 
 
 class RepositorioVeiculoSQL:
-    def __init__(self, sessao=None):
-        self._sessao = sessao if sessao is not None else criar_sessao()
-        self._gerencia_sessao = sessao is None
+    def __init__(self, sessao):
+        self._sessao = sessao
 
     @staticmethod
     def _para_dicionario(veiculo: Veiculo) -> dict:
@@ -467,5 +465,4 @@ class RepositorioVeiculoSQL:
         ]
 
     def fechar(self) -> None:
-        if self._gerencia_sessao:
-            self._sessao.close()
+        self._sessao.close()

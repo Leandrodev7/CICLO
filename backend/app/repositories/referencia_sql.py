@@ -4,7 +4,6 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.db.session import criar_sessao
 from app.models.operacoes import Fornecedor, ReferenciaHistorico
 from app.models.produto import Categoria, Fabricante, Marca, Produto
 from app.repositories.referencia_repository import (
@@ -64,9 +63,8 @@ def _escapar_like(termo: str) -> str:
 
 
 class RepositorioReferenciaSQL:
-    def __init__(self, sessao=None):
-        self._sessao = sessao if sessao is not None else criar_sessao()
-        self._gerencia_sessao = sessao is None
+    def __init__(self, sessao):
+        self._sessao = sessao
 
     @staticmethod
     def _modelo(entidade: str):
@@ -305,5 +303,4 @@ class RepositorioReferenciaSQL:
         return self._sessao.scalar(consulta)
 
     def fechar(self) -> None:
-        if self._gerencia_sessao:
-            self._sessao.close()
+        self._sessao.close()
