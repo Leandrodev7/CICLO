@@ -1,0 +1,40 @@
+import { api, descreverErro, mostrarAviso, parametroUrl } from "./api.js";
+
+const aviso = document.getElementById("aviso");
+const token = parametroUrl("token");
+
+async function confirmar() {
+  if (!token) {
+    mostrarAviso(
+      aviso,
+      "Link de verificação incompleto. Abra o link enviado para o seu e-mail.",
+      "erro"
+    );
+    return;
+  }
+
+  if (token === "exemplo-local") {
+    mostrarAviso(
+      aviso,
+      "Este é um link ilustrativo. Use o botão de confirmação dentro da sua conta.",
+      "atencao"
+    );
+    return;
+  }
+
+  try {
+    await api("/api/auth/email/verificar", {
+      metodo: "POST",
+      corpo: { token },
+    });
+    mostrarAviso(
+      aviso,
+      "E-mail confirmado. Você já pode contratar um plano e concluir pagamentos.",
+      "sucesso"
+    );
+  } catch (erro) {
+    mostrarAviso(aviso, descreverErro(erro), "erro");
+  }
+}
+
+confirmar();

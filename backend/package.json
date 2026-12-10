@@ -1,0 +1,27 @@
+{
+  "name": "ciclo-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CICLO - plataforma de assinaturas e pagamentos (monolito modular)",
+  "type": "module",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "migrate": "node --env-file-if-exists=.env src/database/migrate.js",
+    "migrate:test": "node --env-file=.env.test src/database/migrate.js",
+    "seed": "node --env-file-if-exists=.env src/database/seed.js",
+    "admin": "node --env-file-if-exists=.env src/cli.js criar-admin",
+    "worker": "node --env-file-if-exists=.env src/jobs/worker.js --loop",
+    "test": "node --env-file=.env.test --test --test-concurrency=1 tests/unit tests/integration",
+    "test:unit": "node --test tests/unit",
+    "test:integration": "node --env-file=.env.test --test --test-concurrency=1 tests/integration"
+  },
+  "dependencies": {
+    "argon2": "0.45.2",
+    "express": "5.3.0",
+    "pg": "8.23.1"
+  }
+}

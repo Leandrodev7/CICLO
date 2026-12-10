@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Área do cliente CICLO." />
+    <title>Minha conta · CICLO</title>
+    <link rel="stylesheet" href="/assets/css/styles.css" />
+  </head>
+  <body>
+    <a class="pular" href="#conteudo-principal">Ir para o conteúdo</a>
+    <div class="app">
+      <aside class="barra-lateral">
+        <a class="marca" href="/app">ciclo</a>
+        <nav class="nav" aria-label="Área do cliente">
+          <p class="nav-titulo">Minha conta</p>
+          <button class="nav-link" type="button" data-secao="visao" aria-current="page">
+            <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg>
+            Visão geral
+          </button>
+          <button class="nav-link" type="button" data-secao="planos">
+            <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+            Planos
+          </button>
+          <button class="nav-link" type="button" data-secao="pagamentos">
+            <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v11H3zM3 11h18"/><path d="M7 15h4"/></svg>
+            Pagamentos
+          </button>
+          <button class="nav-link" type="button" data-secao="perfil">
+            <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>
+            Perfil
+          </button>
+        </nav>
+        <div class="barra-rodape">
+          <div class="usuario-resumo">
+            <span id="usuario-nome">Carregando…</span><br />
+            <span id="usuario-email"></span>
+          </div>
+          <button class="btn btn-fantasma btn-pequeno" type="button" id="botao-sair">Sair</button>
+        </div>
+      </aside>
+
+      <main class="conteudo" id="conteudo-principal">
+        <div class="conteudo-topo">
+          <div>
+            <h1 class="titulo-pagina" id="titulo-secao">Visão geral</h1>
+            <p class="descricao-pagina" id="descricao-secao">Sua assinatura, cobranças e dados cadastrais.</p>
+          </div>
+          <span class="contexto">Área do cliente</span>
+        </div>
+
+        <div id="aviso-global" class="aviso oculto alerta-topo" role="status" aria-live="polite"></div>
+
+        <section data-painel="visao">
+          <div id="aviso-verificacao" class="aviso oculto" role="status" aria-live="polite"></div>
+          <div class="pilha">
+            <div id="resumo-assinatura" aria-live="polite">
+              <div class="painel"><div class="vazio">Carregando assinatura…</div></div>
+            </div>
+            <div class="painel">
+              <div class="painel-cabecalho">
+                <div>
+                  <h3>Próxima cobrança</h3>
+                  <p>Somente cobranças em aberto aparecem aqui.</p>
+                </div>
+              </div>
+              <div id="proxima-cobranca" class="painel-corpo">
+                <p class="vazio">Carregando…</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section data-painel="planos" class="oculto">
+          <div>
+            <h2 class="titulo-pagina">Planos disponíveis</h2>
+            <p class="descricao-pagina">Mensal ou anual. O valor contratado fica congelado na assinatura.</p>
+          </div>
+          <div id="lista-planos" class="lista-planos">
+            <div class="vazio">Carregando planos…</div>
+          </div>
+        </section>
+
+        <section data-painel="pagamentos" class="oculto">
+          <div>
+            <h2 class="titulo-pagina">Histórico de pagamentos</h2>
+            <p class="descricao-pagina">Cada ciclo de cobrança possui seu próprio registro financeiro.</p>
+          </div>
+          <div class="painel">
+            <div class="tabela-area">
+              <table class="tabela">
+                <caption class="somente-leitor">Seus pagamentos</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Vencimento</th>
+                    <th scope="col">Plano</th>
+                    <th scope="col">Período</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col" class="numero">Valor</th>
+                    <th scope="col" class="agora">Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-pagamentos">
+                  <tr><td colspan="6" class="vazio">Carregando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section data-painel="perfil" class="oculto">
+          <div>
+            <h2 class="titulo-pagina">Perfil e dados</h2>
+            <p class="descricao-pagina">Atualize apenas as informações permitidas ao cliente.</p>
+          </div>
+          <div class="pilha">
+            <div class="painel">
+              <div class="painel-cabecalho">
+                <div>
+                  <h3>Conta</h3>
+                  <p>Identificação e situação do e-mail.</p>
+                </div>
+              </div>
+              <div class="painel-corpo">
+                <dl class="definicoes">
+                  <div class="item"><dt>E-mail</dt><dd id="perfil-email">—</dd></div>
+                  <div class="item"><dt>Verificação de e-mail</dt><dd id="perfil-verificacao">—</dd></div>
+                  <div class="item"><dt>Cliente desde</dt><dd id="perfil-criado">—</dd></div>
+                  <div class="item"><dt>Situação cadastral</dt><dd id="perfil-situacao">—</dd></div>
+                </dl>
+              </div>
+            </div>
+
+            <div class="painel">
+              <div class="painel-cabecalho">
+                <div>
+                  <h3>Dados pessoais</h3>
+                  <p>Documento e telefone são opcionais.</p>
+                </div>
+              </div>
+              <div class="painel-corpo">
+                <div id="aviso-perfil" class="aviso oculto" role="status" aria-live="polite"></div>
+                <form id="form-perfil" class="formulario" novalidate>
+                  <div class="linha-campos">
+                    <div class="campo">
+                      <label for="perfil-nome">Nome completo</label>
+                      <input class="entrada" id="perfil-nome" name="nome_completo" type="text" minlength="3" maxlength="120" required />
+                    </div>
+                    <div class="campo">
+                      <label for="perfil-telefone">Telefone</label>
+                      <input class="entrada" id="perfil-telefone" name="telefone" type="tel" maxlength="30" />
+                    </div>
+                  </div>
+                  <div class="campo">
+                    <label for="perfil-documento">Documento</label>
+                    <input class="entrada" id="perfil-documento" name="documento" type="text" maxlength="30" />
+                    <span class="dica">Use um documento fictício nesta demonstração.</span>
+                  </div>
+                  <div class="acoes">
+                    <button class="btn btn-primario" type="submit" id="botao-salvar-perfil">Salvar alterações</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/assets/js/app.js"></script>
+  </body>
+</html>

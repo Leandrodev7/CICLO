@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Recuperar acesso à conta no CICLO." />
+    <title>Recuperar acesso · CICLO</title>
+    <link rel="stylesheet" href="/assets/css/styles.css" />
+  </head>
+  <body>
+    <main class="checkout">
+      <div class="checkout-caixa">
+        <div class="checkout-cabecalho">
+          <a class="marca" href="/">ciclo</a>
+          <span class="contexto">Recuperação de acesso</span>
+        </div>
+
+        <div class="checkout-cartao">
+          <div class="painel-corpo">
+            <section id="bloco-solicitar" class="oculto">
+              <h1 class="titulo-pagina">Esqueci minha senha</h1>
+              <p class="descricao-pagina">
+                Informe o e-mail da conta. Por segurança, a resposta é a mesma
+                exista ou não o cadastro.
+              </p>
+
+              <div id="aviso-solicitar" class="aviso oculto alerta-topo" role="status" aria-live="polite"></div>
+
+              <form id="form-solicitar" class="formulario" novalidate>
+                <div class="campo">
+                  <label for="email-solicitar">E-mail</label>
+                  <input class="entrada" id="email-solicitar" type="email" autocomplete="email" required />
+                </div>
+                <button class="btn btn-primario btn-bloco" type="submit" id="botao-solicitar">
+                  Enviar instruções
+                </button>
+              </form>
+
+              <div id="atalho-local" class="aviso oculto" data-tipo="info"></div>
+
+              <div class="auth-rodape">
+                <a href="/entrar">Voltar para o login</a>
+                <a href="/cadastro">Criar conta</a>
+              </div>
+            </section>
+
+            <section id="bloco-redefinir" class="oculto">
+              <h1 class="titulo-pagina">Definir nova senha</h1>
+              <p class="descricao-pagina">
+                O link expira em 30 minutos e só pode ser usado uma vez.
+              </p>
+
+              <div id="aviso-redefinir" class="aviso oculto alerta-topo" role="status" aria-live="polite"></div>
+
+              <form id="form-redefinir" class="formulario" novalidate>
+                <div class="campo">
+                  <label for="senha">Nova senha</label>
+                  <input class="entrada" id="senha" type="password" autocomplete="new-password" minlength="12" maxlength="128" required />
+                  <span class="dica">Entre 12 e 128 caracteres, com letras e números.</span>
+                </div>
+                <div class="campo">
+                  <label for="confirmacao">Confirmar nova senha</label>
+                  <input class="entrada" id="confirmacao" type="password" autocomplete="new-password" minlength="12" maxlength="128" required />
+                </div>
+                <button class="btn btn-primario btn-bloco" type="submit" id="botao-redefinir">Salvar nova senha</button>
+              </form>
+
+              <div class="auth-rodape">
+                <a href="/entrar">Voltar para o login</a>
+                <a href="/redefinir-senha">Solicitar outro link</a>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <p class="checkout-pe">
+          <span>Ambiente local: o link de redefinição é gerado pela outbox simulada.</span>
+        </p>
+      </div>
+    </main>
+    <script type="module" src="/assets/js/redefinir-senha.js"></script>
+  </body>
+</html>

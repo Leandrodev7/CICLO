@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Criar conta de cliente no CICLO." />
+    <title>Criar conta · CICLO</title>
+    <link rel="stylesheet" href="/assets/css/styles.css" />
+  </head>
+  <body>
+    <a class="pular" href="#formulario-cadastro">Ir para o formulário</a>
+    <main class="auth">
+      <section class="auth-intro" aria-labelledby="titulo-cadastro">
+        <a class="marca" href="/">ciclo</a>
+        <div>
+          <p class="rotulo">Nova conta de cliente</p>
+          <h1 id="titulo-cadastro">Comece pelo plano, acompanhe pelo histórico.</h1>
+          <p class="resumo">
+            O cadastro cria sua área individual. A contratação só é liberada
+            depois da confirmação do e-mail, feita em ambiente local.
+          </p>
+        </div>
+        <ul class="lista-principios">
+          <li><span class="indice">01</span><span>Seus dados ficam restritos à sua própria conta.</span></li>
+          <li><span class="indice">02</span><span>O preço contratado é preservado mesmo se o plano mudar.</span></li>
+          <li><span class="indice">03</span><span>Você pode solicitar o cancelamento a qualquer momento.</span></li>
+        </ul>
+        <p class="auth-pe">Ao criar a conta você concorda com o uso dos dados para operar o serviço.</p>
+      </section>
+
+      <section class="auth-painel">
+        <div class="auth-caixa">
+          <h2 id="formulario-cadastro">Criar conta</h2>
+          <p class="apoio">Leva menos de um minuto. Todos os campos com * são obrigatórios.</p>
+
+          <div id="aviso" class="aviso oculto" role="status" aria-live="polite"></div>
+
+          <form id="form-cadastro" class="formulario" novalidate>
+            <div class="campo">
+              <label for="nome">Nome completo *</label>
+              <input class="entrada" id="nome" name="nome" type="text" autocomplete="name" minlength="3" maxlength="120" required />
+            </div>
+            <div class="campo">
+              <label for="email">E-mail *</label>
+              <input class="entrada" id="email" name="email" type="email" autocomplete="email" required />
+            </div>
+            <div class="campo">
+              <label for="telefone">Telefone</label>
+              <input class="entrada" id="telefone" name="telefone" type="tel" autocomplete="tel" maxlength="30" />
+            </div>
+            <div class="campo">
+              <label for="senha">Senha *</label>
+              <input class="entrada" id="senha" name="senha" type="password" autocomplete="new-password" minlength="12" maxlength="128" required />
+              <span class="dica">Entre 12 e 128 caracteres, com letras e números.</span>
+            </div>
+            <div class="campo">
+              <label for="confirmacao">Confirmar senha *</label>
+              <input class="entrada" id="confirmacao" name="confirmacao" type="password" autocomplete="new-password" minlength="12" maxlength="128" required />
+            </div>
+            <button class="btn btn-primario btn-bloco" type="submit" id="botao-criar">Criar conta</button>
+          </form>
+
+          <div class="auth-rodape">
+            <span>Já tem conta? <a href="/entrar">Entrar</a></span>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/assets/js/cadastro.js"></script>
+  </body>
+</html>

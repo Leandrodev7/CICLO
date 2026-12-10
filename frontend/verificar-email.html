@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Verificação de e-mail no CICLO." />
+    <title>Verificar e-mail · CICLO</title>
+    <link rel="stylesheet" href="/assets/css/styles.css" />
+  </head>
+  <body>
+    <main class="checkout">
+      <div class="checkout-caixa">
+        <div class="checkout-cabecalho">
+          <a class="marca" href="/">ciclo</a>
+          <span class="contexto">Verificação de e-mail</span>
+        </div>
+
+        <div class="checkout-cartao">
+          <div class="painel-corpo">
+            <h1 class="titulo-pagina">Confirmar e-mail</h1>
+            <p class="descricao-pagina">
+              Estamos validando o link de verificação. Isso leva apenas um instante.
+            </p>
+
+            <div id="aviso" class="aviso" data-tipo="info" role="status" aria-live="polite">
+              Verificando…
+            </div>
+
+            <div class="acoes" id="acoes">
+              <a class="btn" href="/entrar">Ir para o login</a>
+              <a class="btn" href="/app">Abrir minha conta</a>
+            </div>
+          </div>
+        </div>
+
+        <p class="checkout-pe">
+          <span>Ambiente local: o link de verificação é gerado pela outbox simulada.</span>
+        </p>
+      </div>
+    </main>
+    <script type="module" src="/assets/js/verificar-email.js"></script>
+  </body>
+</html>

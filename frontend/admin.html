@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Painel administrativo CICLO." />
+    <title>Administração · CICLO</title>
+    <link rel="stylesheet" href="/assets/css/styles.css" />
+  </head>
+  <body>
+    <a class="pular" href="#conteudo-principal">Ir para o conteúdo</a>
+    <div class="app admin">
+      <aside class="barra-lateral">
+        <a class="marca" href="/admin">ciclo</a>
+        <nav class="nav" aria-label="Administração">
+          <p class="nav-titulo">Administração</p>
+          <button class="nav-link" type="button" data-secao="indicadores" aria-current="page">
+            <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M8 15v-4M12 15V7M16 15v-6"/></svg>
+            Indicadores
+          </button>
+          <button class="nav-link" type="button" data-secao="planos">
+            <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+            Planos
+          </button>
+          <button class="nav-link" type="button" data-secao="clientes">
+            <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 7h5M18.5 4.5v5"/></svg>
+            Clientes
+          </button>
+          <button class="nav-link" type="button" data-secao="assinaturas">
+            <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4z"/><path d="M8 7V4h8v3M8 12h8M8 16h5"/></svg>
+            Assinaturas
+          </button>
+          <button class="nav-link" type="button" data-secao="pagamentos">
+            <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v11H3zM3 11h18"/><path d="M7 15h4"/></svg>
+            Pagamentos
+          </button>
+          <button class="nav-link" type="button" data-secao="eventos">
+            <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="7" cy="6" r="1"/><circle cx="7" cy="12" r="1"/><circle cx="7" cy="18" r="1"/></svg>
+            Eventos
+          </button>
+          <button class="nav-link" type="button" data-secao="auditoria">
+            <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg>
+            Auditoria
+          </button>
+        </nav>
+        <div class="barra-rodape">
+          <div class="usuario-resumo">
+            <span id="usuario-email">Carregando…</span><br />
+            <span class="admin-selo">Acesso administrativo</span>
+          </div>
+          <button class="btn btn-fantasma btn-pequeno" type="button" id="botao-sair">Sair</button>
+        </div>
+      </aside>
+
+      <main class="conteudo" id="conteudo-principal">
+        <div class="conteudo-topo">
+          <div>
+            <h1 class="titulo-pagina" id="titulo-secao">Indicadores</h1>
+            <p class="descricao-pagina" id="descricao-secao">Visão operacional de clientes, assinaturas e cobranças.</p>
+          </div>
+          <span class="contexto">Administração</span>
+        </div>
+
+        <div id="aviso-global" class="aviso oculto alerta-topo" role="status" aria-live="polite"></div>
+
+        <section data-painel="indicadores">
+          <div id="metricas" class="metricas">
+            <div class="metrica"><p class="nome">Carregando…</p></div>
+          </div>
+        </section>
+
+        <section data-painel="planos" class="oculto">
+          <div>
+            <h2 class="titulo-pagina">Planos</h2>
+            <p class="descricao-pagina">Alterações de preço não afetam assinaturas já contratadas.</p>
+            <button class="btn btn-primario" type="button" id="botao-novo-plano">Novo plano</button>
+          </div>
+          <div class="painel">
+            <div class="tabela-area">
+              <table class="tabela">
+                <caption class="somente-leitor">Planos cadastrados</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Nome</th>
+                    <th scope="col">Periodicidade</th>
+                    <th scope="col" class="numero">Preço</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col">Atualizado</th>
+                    <th scope="col" class="agora">Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-planos">
+                  <tr><td colspan="6" class="vazio">Carregando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section data-painel="clientes" class="oculto">
+          <div>
+            <h2 class="titulo-pagina">Clientes</h2>
+            <p class="descricao-pagina">Consulta de cadastros e assinatura vigente.</p>
+          </div>
+          <div class="filtros">
+            <label class="somente-leitor" for="busca-clientes">Buscar cliente</label>
+            <input class="entrada" id="busca-clientes" type="search" placeholder="Buscar por nome ou e-mail" />
+            <button class="btn btn-pequeno" type="button" id="atualizar-clientes">Atualizar</button>
+          </div>
+          <div class="painel">
+            <div class="tabela-area">
+              <table class="tabela">
+                <caption class="somente-leitor">Clientes cadastrados</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Cliente</th>
+                    <th scope="col">Contato</th>
+                    <th scope="col">Assinatura</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col">Cadastro</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-clientes">
+                  <tr><td colspan="5" class="vazio">Carregando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section data-painel="assinaturas" class="oculto">
+          <div>
+            <h2 class="titulo-pagina">Assinaturas</h2>
+            <p class="descricao-pagina">Cancelamentos são agendados para o fim do período, salvo checkout pendente.</p>
+          </div>
+          <div class="filtros">
+            <label class="somente-leitor" for="filtro-assinaturas">Filtrar por situação</label>
+            <select class="selecao" id="filtro-assinaturas">
+              <option value="">Todas as situações</option>
+              <option value="pending_checkout">Aguardando pagamento</option>
+              <option value="active">Ativa</option>
+              <option value="past_due">Em atraso</option>
+              <option value="cancel_scheduled">Cancelamento agendado</option>
+              <option value="canceled">Cancelada</option>
+              <option value="expired">Expirada</option>
+            </select>
+            <button class="btn btn-pequeno" type="button" id="atualizar-assinaturas">Atualizar</button>
+          </div>
+          <div class="painel">
+            <div class="tabela-area">
+              <table class="tabela">
+                <caption class="somente-leitor">Assinaturas</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Cliente</th>
+                    <th scope="col">Plano</th>
+                    <th scope="col">Período</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col" class="numero">Valor</th>
+                    <th scope="col" class="agora">Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-assinaturas">
+                  <tr><td colspan="6" class="vazio">Carregando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section data-painel="pagamentos" class="oculto">
+          <div>
+            <h2 class="titulo-pagina">Pagamentos</h2>
+            <p class="descricao-pagina">Estornos exigem pagamento confirmado e são processados por evento.</p>
+          </div>
+          <div class="filtros">
+            <label class="somente-leitor" for="filtro-pagamentos">Filtrar por situação</label>
+            <select class="selecao" id="filtro-pagamentos">
+              <option value="">Todas as situações</option>
+              <option value="pending">Pendente</option>
+              <option value="confirmed">Confirmado</option>
+              <option value="overdue">Vencido</option>
+              <option value="failed">Falhou</option>
+              <option value="canceled">Cancelado</option>
+              <option value="refunded">Estornado</option>
+            </select>
+            <button class="btn btn-pequeno" type="button" id="atualizar-pagamentos">Atualizar</button>
+          </div>
+          <div class="painel">
+            <div class="tabela-area">
+              <table class="tabela">
+                <caption class="somente-leitor">Pagamentos</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Cliente</th>
+                    <th scope="col">Plano</th>
+                    <th scope="col">Vencimento</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col" class="numero">Valor</th>
+                    <th scope="col" class="agora">Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-pagamentos-admin">
+                  <tr><td colspan="6" class="vazio">Carregando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section data-painel="eventos" class="oculto">
+          <div>
+            <h2 class="titulo-pagina">Eventos do provedor</h2>
+            <p class="descricao-pagina">Fila persistente, com deduplicação, tentativas e reprocessamento.</p>
+          </div>
+          <div class="filtros">
+            <label class="somente-leitor" for="filtro-eventos">Filtrar por situação</label>
+            <select class="selecao" id="filtro-eventos">
+              <option value="">Todas as situações</option>
+              <option value="pending">Pendente</option>
+              <option value="processing">Processando</option>
+              <option value="processed">Processado</option>
+              <option value="failed">Falhou</option>
+              <option value="ignored">Ignorado</option>
+            </select>
+            <button class="btn btn-pequeno" type="button" id="atualizar-eventos">Atualizar</button>
+          </div>
+          <div class="painel">
+            <div class="tabela-area">
+              <table class="tabela">
+                <caption class="somente-leitor">Eventos recebidos</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Recebido</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col" class="numero">Tentativas</th>
+                    <th scope="col">Resultado</th>
+                    <th scope="col" class="agora">Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-eventos">
+                  <tr><td colspan="6" class="vazio">Carregando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section data-painel="auditoria" class="oculto">
+          <div>
+            <h2 class="titulo-pagina">Auditoria</h2>
+            <p class="descricao-pagina">Registros imutáveis das operações relevantes.</p>
+            <button class="btn btn-pequeno" type="button" id="atualizar-auditoria">Atualizar</button>
+          </div>
+          <div class="painel">
+            <div class="tabela-area">
+              <table class="tabela">
+                <caption class="somente-leitor">Registros de auditoria</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Quando</th>
+                    <th scope="col">Ator</th>
+                    <th scope="col">Ação</th>
+                    <th scope="col">Entidade</th>
+                    <th scope="col">IP</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-auditoria">
+                  <tr><td colspan="5" class="vazio">Carregando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="dialogo-plano" aria-labelledby="titulo-dialogo-plano">
+      <div class="dialogo-cabecalho">
+        <h3 id="titulo-dialogo-plano">Novo plano</h3>
+        <button class="fechar" type="button" id="fechar-plano" aria-label="Fechar">×</button>
+      </div>
+      <form id="form-plano" novalidate>
+        <div class="dialogo-corpo">
+          <div id="aviso-plano" class="aviso oculto" role="status" aria-live="polite"></div>
+          <input type="hidden" id="plano-id" />
+          <div class="formulario">
+            <div class="campo">
+              <label for="plano-nome">Nome</label>
+              <input class="entrada" id="plano-nome" type="text" minlength="2" maxlength="80" required />
+            </div>
+            <div class="campo">
+              <label for="plano-descricao">Descrição</label>
+              <textarea class="area" id="plano-descricao" maxlength="500"></textarea>
+            </div>
+            <div class="linha-campos">
+              <div class="campo">
+                <label for="plano-preco">Preço (R$)</label>
+                <input class="entrada" id="plano-preco" type="text" inputmode="decimal" placeholder="49,00" required />
+              </div>
+              <div class="campo">
+                <label for="plano-periodicidade">Periodicidade</label>
+                <select class="selecao" id="plano-periodicidade">
+                  <option value="mensal">Mensal</option>
+                  <option value="anual">Anual</option>
+                </select>
+              </div>
+            </div>
+            <div class="campo">
+              <label for="plano-situacao">Situação</label>
+              <select class="selecao" id="plano-situacao">
+                <option value="ativo">Ativo</option>
+                <option value="inativo">Inativo</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="dialogo-acoes">
+          <button class="btn" type="button" id="cancelar-plano">Cancelar</button>
+          <button class="btn btn-primario" type="submit" id="salvar-plano">Salvar plano</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="/assets/js/admin.js"></script>
+  </body>
+</html>

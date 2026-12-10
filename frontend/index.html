@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="CICLO — plataforma de assinaturas e pagamentos." />
+    <title>Entrar · CICLO</title>
+    <link rel="stylesheet" href="/assets/css/styles.css" />
+  </head>
+  <body>
+    <a class="pular" href="#formulario-login">Ir para o formulário</a>
+    <main class="auth">
+      <section class="auth-intro" aria-labelledby="titulo-entrada">
+        <a class="marca" href="/">ciclo</a>
+        <div>
+          <p class="rotulo">Assinaturas e pagamentos</p>
+          <h1 id="titulo-entrada">Controle claro sobre cada cobrança.</h1>
+          <p class="resumo">
+            Planos, assinaturas e histórico financeiro em um único lugar, com
+            regras explícitas e registro de cada operação.
+          </p>
+        </div>
+        <ul class="lista-principios">
+          <li><span class="indice">01</span><span>Uma assinatura vigente por cliente, com transições definidas.</span></li>
+          <li><span class="indice">02</span><span>Valores em centavos e histórico preservado, sem exclusão física.</span></li>
+          <li><span class="indice">03</span><span>Pagamentos confirmados apenas por evento validado no servidor.</span></li>
+        </ul>
+        <p class="auth-pe">Ambiente de demonstração local. Nenhuma cobrança real é realizada.</p>
+      </section>
+
+      <section class="auth-painel">
+        <div class="auth-caixa">
+          <h2 id="formulario-login">Entrar</h2>
+          <p class="apoio">Use sua conta de cliente ou administrador.</p>
+
+          <div id="aviso" class="aviso oculto" role="status" aria-live="polite"></div>
+
+          <form id="form-login" class="formulario" novalidate>
+            <div id="etapa-credenciais" class="formulario">
+              <div class="campo">
+                <label for="email">E-mail</label>
+                <input class="entrada" id="email" name="email" type="email" autocomplete="username" required />
+              </div>
+              <div class="campo">
+                <label for="senha">Senha</label>
+                <input class="entrada" id="senha" name="senha" type="password" autocomplete="current-password" required />
+              </div>
+              <button class="btn btn-primario btn-bloco" type="submit" id="botao-entrar">Entrar</button>
+            </div>
+
+            <div id="etapa-mfa" class="formulario oculto">
+              <p class="apoio">
+                Esta conta exige verificação em duas etapas. Informe o código de
+                seis dígitos do autenticador.
+              </p>
+              <div class="campo">
+                <label for="codigo">Código de verificação</label>
+                <input class="entrada" id="codigo" name="codigo" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" />
+              </div>
+              <button class="btn btn-primario btn-bloco" type="submit" id="botao-mfa">Confirmar código</button>
+              <button class="btn btn-fantasma btn-bloco" type="button" id="voltar-credenciais">Voltar</button>
+            </div>
+          </form>
+
+          <div class="auth-rodape">
+            <span>Não tem conta? <a href="/cadastro">Criar conta</a></span>
+            <a href="/redefinir-senha">Esqueci a senha</a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/assets/js/login.js"></script>
+  </body>
+</html>
