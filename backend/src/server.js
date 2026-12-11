@@ -14,7 +14,15 @@ try {
   process.exit(1);
 }
 
-const servidor = app.listen(config.porta, () => {
+const servidor = app.listen(config.porta, (erro) => {
+  if (erro) {
+    logger.error("Falha ao iniciar servidor", {
+      porta: config.porta,
+      erro: erro.message,
+    });
+    process.exit(1);
+  }
+
   logger.info("Servidor iniciado", {
     porta: servidor.address().port,
     ambiente: config.ambiente,
