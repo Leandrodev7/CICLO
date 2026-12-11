@@ -5,7 +5,7 @@
   "description": "CICLO - plataforma de assinaturas e pagamentos (monolito modular)",
   "type": "module",
   "engines": {
-    "node": ">=26.0.0"
+    "node": ">=22.9.0"
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env src/server.js",
@@ -15,9 +15,12 @@
     "seed": "node --env-file-if-exists=.env src/database/seed.js",
     "admin": "node --env-file-if-exists=.env src/cli.js criar-admin",
     "worker": "node --env-file-if-exists=.env src/jobs/worker.js --loop",
-    "test": "node --env-file=.env.test --test --test-concurrency=1 tests/unit tests/integration",
-    "test:unit": "node --test tests/unit",
-    "test:integration": "node --env-file=.env.test --test --test-concurrency=1 tests/integration"
+    "test": "node --env-file=.env.test --test --test-concurrency=1 \"tests/unit/*.test.js\" \"tests/integration/*.test.js\"",
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
+    "test:integration": "node --env-file=.env.test --test --test-concurrency=1 \"tests/integration/*.test.js\"",
+    "db:test:start": "node scripts/postgres-test.mjs start",
+    "db:test:stop": "node scripts/postgres-test.mjs stop",
+    "db:test:status": "node scripts/postgres-test.mjs status"
   },
   "dependencies": {
     "argon2": "0.45.2",

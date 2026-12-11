@@ -1,7 +1,13 @@
 import pg from "pg";
-import { config } from "../config/index.js";
+import { config, validarBancoDeTeste } from "../config/index.js";
 
 const { Pool, types } = pg;
+
+// Em modo de teste, recusa abrir conexao para qualquer banco que nao seja o
+// ciclo_test dedicado. Acontece antes de qualquer query destrutiva.
+if (config.teste) {
+  validarBancoDeTeste();
+}
 
 // Valores monetarios sao bigint em centavos; o dominio cabe com folga em Number.
 types.setTypeParser(20, (valor) => Number(valor));

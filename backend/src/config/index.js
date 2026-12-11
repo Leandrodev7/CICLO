@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import path from "node:path";
+import pg from "pg";
 
 const AMBIENTES = new Set(["development", "test", "production"]);
 
@@ -73,7 +74,80 @@ export function validarConfiguracao() {
   if (config.producao && !config.appUrl.startsWith("https://")) {
     throw new Error("Em producao APP_URL deve usar https.");
   }
+  if (config.teste) {
+    validarBancoDeTeste();
+  }
   return config;
+}
+
+// Os testes de integracao executam TRUNCATE. Antes de qualquer conexao em
+// modo de teste, garantimos que o alvo e o banco descartavel dedicado ao CICLO.
+//
+// O driver pg interpreta a URL com pg-connection-string, que deixa parametros
+// de query sobrescreverem host e porta. Por isso recusamos qualquer query
+// string e validamos o destino efetivo usando o mesmo parser do driver.
+export function validarBancoDeTeste(databaseUrl = config.databaseUrl) {
+  if (config.ambiente !== "test") {
+    throw new Error(
+      "Operacao bloqueada: limpeza de banco permitida apenas com NODE_ENV=test."
+    );
+  }
+
+  let url;
+  try {
+    url = new URL(databaseUrl);
+  } catch {
+    throw new Error("Operacao bloqueada: DATABASE_URL invalida no ambiente de teste.");
+  }
+
+  const protocolo = url.protocol.replace(":", "");
+  if (protocolo !== "postgres" && protocolo !== "postgresql") {
+    throw new Error("Operacao bloqueada: DATABASE_URL de teste deve usar PostgreSQL.");
+  }
+
+  // `?host=`, `?port=`, `?db=` e afins alteram a conexao no driver. A URL de
+  // teste deve ser estritamente a autoridade + caminho do banco.
+  if (url.search !== "") {
+    throw new Error(
+      "Operacao bloqueada: a DATABASE_URL de teste nao pode conter parametros de query."
+    );
+  }
+
+  let efetivo;
+  try {
+    const cliente = new pg.Client({ connectionString: databaseUrl });
+    const parametros = cliente.connectionParameters;
+    efetivo = {
+      host: parametros.host,
+      porta: String(parametros.port ?? ""),
+      banco: parametros.database,
+    };
+  } catch {
+    throw new Error("Operacao bloqueada: DATABASE_URL invalida no ambiente de teste.");
+  }
+
+  if (efetivo.host !== "127.0.0.1") {
+    throw new Error(
+      `Operacao bloqueada: os testes devem usar o host 127.0.0.1, nao "${efetivo.host ?? "padrao"}".`
+    );
+  }
+
+  if (efetivo.porta === "5432") {
+    throw new Error("Operacao bloqueada: a porta 5432 nao pode ser usada nos testes.");
+  }
+  if (efetivo.porta !== "5433") {
+    throw new Error(
+      `Operacao bloqueada: o banco de teste dedicado usa a porta 5433, nao "${efetivo.porta || "padrao"}".`
+    );
+  }
+
+  if (efetivo.banco !== "ciclo_test") {
+    throw new Error(
+      `Operacao bloqueada: os testes so podem usar o banco "ciclo_test", nao "${efetivo.banco ?? "padrao"}".`
+    );
+  }
+
+  return efetivo;
 }
 
 export function gerarSegredo() {
