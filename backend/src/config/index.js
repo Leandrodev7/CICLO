@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import net from "node:net";
 import path from "node:path";
 import pg from "pg";
 
@@ -18,6 +19,14 @@ function inteiro(nome, padrao) {
   return numero;
 }
 
+function inteiroPositivo(nome, padrao) {
+  const numero = inteiro(nome, padrao);
+  if (numero < 1) {
+    throw new Error(`Variavel ${nome} deve ser maior que zero.`);
+  }
+  return numero;
+}
+
 function segredoObrigatorio(nome, minimo = 32) {
   const valor = texto(nome);
   if (valor.length < minimo) {
@@ -29,12 +38,61 @@ function segredoObrigatorio(nome, minimo = 32) {
   return valor;
 }
 
+function ipOuCidrValido(valor) {
+  if (net.isIP(valor)) return true;
+
+  const partes = valor.split("/");
+  if (partes.length !== 2) return false;
+
+  const [endereco, prefixo] = partes;
+  const familia = net.isIP(endereco);
+  if (familia === 0 || !/^\d{1,3}$/.test(prefixo)) return false;
+
+  const numero = Number(prefixo);
+  const maximo = familia === 4 ? 32 : 128;
+  if (numero < 0 || numero > maximo) return false;
+
+  // Rejeita ranges amplos demais (ex.: 0.0.0.0/0, ::/0) que equivalem a confiar
+  // em qualquer proxy/remetente.
+  if (numero === 0) return false;
+
+  return true;
+}
+
+// Express aceita `false` (nao confiar em proxy) ou uma lista explicita de
+// IPs/CIDRs. Nunca aceitamos `true`/`*`: isso faria o Express confiar em
+// qualquer X-Forwarded-For e permitiria falsificar o IP usado nos limites.
+export function normalizarTrustProxy(valor) {
+  const bruto = String(valor ?? "").trim();
+  if (!bruto) return false;
+
+  const itens = bruto
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  if (itens.length === 0) return false;
+
+  for (const item of itens) {
+    if (!ipOuCidrValido(item)) {
+      throw new Error(
+        `TRUST_PROXY invalido: "${item}". Informe IPs/CIDRs separados por virgula ` +
+          "(ex.: 127.0.0.1,10.0.0.0/8) ou deixe vazio para nao confiar em proxies."
+      );
+    }
+  }
+
+  return itens;
+}
+
 const ambiente = texto("NODE_ENV", "development");
 if (!AMBIENTES.has(ambiente)) {
   throw new Error(`NODE_ENV invalido: use development, test ou production.`);
 }
 
 const appUrl = texto("APP_URL", "http://localhost:3000").replace(/\/+$/, "");
+
+const trustProxy = normalizarTrustProxy(texto("TRUST_PROXY"));
 
 export const config = Object.freeze({
   ambiente,
@@ -46,6 +104,7 @@ export const config = Object.freeze({
   sessionSecret: segredoObrigatorio("SESSION_SECRET"),
   webhookSecret: segredoObrigatorio("WEBHOOK_SECRET"),
   provedorPagamento: texto("PAYMENT_PROVIDER", "simulator"),
+  trustProxy,
   asaas: Object.freeze({
     baseUrl: texto("ASAAS_BASE_URL", "https://api-sandbox.asaas.com/v3"),
     apiKey: texto("ASAAS_API_KEY"),
@@ -61,6 +120,10 @@ export const config = Object.freeze({
     tentativasLoginPorIp: 20,
     janelaLoginMs: 15 * 60 * 1000,
     bloqueioLoginMs: 15 * 60 * 1000,
+    tentativasMfaPorUsuario: inteiroPositivo("MFA_TENTATIVAS_POR_USUARIO", 5),
+    tentativasMfaPorIp: inteiroPositivo("MFA_TENTATIVAS_POR_IP", 20),
+    janelaMfaMs: inteiroPositivo("MFA_JANELA_MS", 15 * 60 * 1000),
+    bloqueioMfaMs: inteiroPositivo("MFA_BLOQUEIO_MS", 15 * 60 * 1000),
     requisicoesPorMinuto: 240,
     jobIntervaloMs: inteiro("JOB_INTERVAL_MS", 2000),
     eventoMaxTentativas: 8,
@@ -70,6 +133,12 @@ export const config = Object.freeze({
 export function validarConfiguracao() {
   if (!config.databaseUrl) {
     throw new Error("DATABASE_URL nao configurada. Veja backend/.env.example.");
+  }
+  if (config.provedorPagamento !== "simulator") {
+    throw new Error(
+      `PAYMENT_PROVIDER="${config.provedorPagamento}" esta desabilitado. ` +
+        "Apenas o provedor simulator e funcional; a integracao externa nao esta habilitada."
+    );
   }
   if (config.producao && !config.appUrl.startsWith("https://")) {
     throw new Error("Em producao APP_URL deve usar https.");

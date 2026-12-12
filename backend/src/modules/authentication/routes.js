@@ -1,7 +1,8 @@
 import { Router } from "express";
-import { enviarEmail, lerOutbox } from "../../shared/mailer.js";
+import { enviarEmail } from "../../shared/mailer.js";
 import { config } from "../../config/index.js";
 import {
+  AppError,
   erroNaoAutenticado,
   erroProibido,
   erroValidacao,
@@ -13,10 +14,12 @@ import {
 } from "../../shared/ratelimit.js";
 import { auditar } from "../audit/audit.js";
 import { comTransacao } from "../../shared/db.js";
+import { logger } from "../../shared/logger.js";
 import {
   autenticarLogin,
   concluirMfa,
   encerrarSessao,
+  erroSessaoInvalida,
   obterPerfil,
   redefinirSenha,
   registrarCliente,
@@ -39,6 +42,31 @@ function aplicarCookies(res, sessao) {
 function limparCookies(res) {
   limparCookie(res, COOKIE_SESSAO);
   limparCookie(res, COOKIE_CSRF);
+}
+
+// Auditoria de falha/bloqueio roda depois do COMMIT do contador. E best-effort:
+// se falhar, registra o erro sem apagar a protecao ja persistida nem trocar a
+// resposta de autenticacao por um erro secundario.
+async function auditarFalhaMfa(req, acao, metadados = {}) {
+  try {
+    await comTransacao((client) =>
+      auditar(client, {
+        atorUsuarioId: req.usuario.id,
+        atorPapel: req.usuario.papel,
+        acao,
+        entidadeTipo: "usuario",
+        entidadeId: req.usuario.id,
+        metadados,
+        ip: req.ip,
+      })
+    );
+  } catch (erro) {
+    logger.error("Falha ao auditar tentativa de MFA", {
+      acao,
+      usuarioId: req.usuario.id,
+      erro: erro.message,
+    });
+  }
 }
 
 rotasAutenticacao.post("/registrar", async (req, res) => {
@@ -104,10 +132,35 @@ rotasAutenticacao.post("/login", async (req, res) => {
 });
 
 rotasAutenticacao.post("/mfa", async (req, res) => {
-  if (!req.usuario || !req.sessao) throw erroProibido("Sessao invalida.");
+  if (!req.usuario || !req.sessao) throw erroSessaoInvalida();
+
   const corpo = objeto(req.body);
-  await concluirMfa(req.usuario.id, String(corpo.codigo ?? ""), { ip: req.ip });
-  res.json({ ok: true });
+  const resultado = await concluirMfa(req.usuario.id, req.sessao.id, String(corpo.codigo ?? ""), {
+    ip: req.ip,
+  });
+
+  if (resultado.ok) {
+    res.json({ ok: true });
+    return;
+  }
+
+  if (resultado.motivo === "bloqueado") {
+    if (resultado.bloqueioIniciado) {
+      await auditarFalhaMfa(req, "auth.mfa.bloqueado", {
+        bloqueio_ms: resultado.restante,
+      });
+    }
+    res.set("Retry-After", String(Math.ceil(resultado.restante / 1000)));
+    throw new AppError(
+      429,
+      "mfa_bloqueado",
+      "Muitas tentativas de verificacao. Aguarde antes de tentar novamente."
+    );
+  }
+
+  // Codigo incorreto ou passo ja utilizado: falha efetiva de credencial.
+  await auditarFalhaMfa(req, "auth.mfa.falhou");
+  throw erroProibido("Codigo de verificacao invalido.");
 });
 
 rotasAutenticacao.post("/logout", async (req, res) => {
@@ -152,13 +205,8 @@ rotasAutenticacao.post("/senha/redefinir", async (req, res) => {
   res.json({ ok: true });
 });
 
-// Apenas desenvolvimento/teste: inspeciona o "email" simulado.
+// Apenas desenvolvimento/teste: reenvio simulado, sem expor tokens por HTTP.
 if (!config.producao) {
-  rotasAutenticacao.get("/dev/outbox", async (req, res) => {
-    const mensagens = await lerOutbox();
-    res.json({ mensagens: mensagens.map((m) => ({ ...m, link: m.link })) });
-  });
-
   rotasAutenticacao.post("/dev/reenviar-verificacao", async (req, res) => {
     const corpo = objeto(req.body);
     const destino = email(corpo.email);

@@ -36,6 +36,7 @@ function modoRedefinir() {
 async function solicitar() {
   esconderAviso(avisoSolicitar);
   atalhoLocal.classList.add("oculto");
+  atalhoLocal.replaceChildren();
   const email = campoEmail.value.trim();
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
@@ -52,26 +53,13 @@ async function solicitar() {
     });
     mostrarAviso(avisoSolicitar, resposta.mensagem, "sucesso");
 
-    // Atalho exclusivo do ambiente local: abre o link gerado pela outbox.
-    const outbox = await api("/api/auth/dev/outbox");
-    const mensagem = outbox.mensagens
-      .filter((m) => m.para === email.toLowerCase())
-      .at(-1);
-    const link = mensagem?.link;
-    if (link) {
-      const url = new URL(link);
-      const tokenGerado = url.searchParams.get("token");
-      if (tokenGerado) {
-        const ancora = document.createElement("a");
-        ancora.href = `/redefinir-senha?token=${encodeURIComponent(tokenGerado)}`;
-        ancora.textContent = "Abrir link de redefinição (simulado)";
-        atalhoLocal.replaceChildren(
-          document.createTextNode("Ambiente local: "),
-          ancora
-        );
-        atalhoLocal.classList.remove("oculto");
-      }
-    }
+    // Ambiente local: o link e gravado no servidor (.local-outbox/emails.jsonl).
+    // Por seguranca, o token nao e buscado nem exposto pela interface.
+    atalhoLocal.dataset.tipo = "info";
+    atalhoLocal.textContent =
+      "Ambiente local: consulte .local-outbox/emails.jsonl no servidor e abra o link completo de redefinição. " +
+      "Por segurança, o token não é exibido nesta tela.";
+    atalhoLocal.classList.remove("oculto");
   } catch (erro) {
     mostrarAviso(avisoSolicitar, descreverErro(erro), "erro");
   } finally {

@@ -408,48 +408,44 @@ function renderizarAvisoVerificacao() {
   avisoVerificacao.innerHTML = `
     <div>
       <strong>Confirme seu e-mail para contratar planos.</strong>
-      Em ambiente local, a confirmação é simulada pela outbox.
+      <span data-orientacao-dev></span>
     </div>
-    <button class="btn btn-pequeno" type="button" data-verificar-email>Confirmar e-mail (simulado)</button>`;
+    <button class="btn btn-pequeno" type="button" data-reenviar-verificacao>Reenviar verificação (ambiente local)</button>`;
+  const orientacao = avisoVerificacao.querySelector("[data-orientacao-dev]");
+  orientacao.textContent =
+    "Em ambiente local, o link de verificação é gravado no servidor em .local-outbox/emails.jsonl. " +
+    "Abra o link completo desse arquivo no navegador; por segurança, o token não é exposto pela interface.";
   avisoVerificacao.classList.remove("oculto");
   avisoVerificacao
-    .querySelector("[data-verificar-email]")
-    .addEventListener("click", (evento) => confirmarEmailSimulado(evento.currentTarget));
+    .querySelector("[data-reenviar-verificacao]")
+    .addEventListener("click", (evento) => reenviarVerificacaoLocal(evento.currentTarget));
 }
 
-async function confirmarEmailSimulado(botao) {
-  ocuparBotao(botao, true, "Confirmando…");
+async function reenviarVerificacaoLocal(botao) {
+  ocuparBotao(botao, true, "Enviando…");
   try {
-    const { mensagens } = await api("/api/auth/dev/outbox");
-    const mensagem = mensagens
-      .filter((item) => item.para === perfil.usuario.email)
-      .at(-1);
-    const token = mensagem?.link
-      ? new URL(mensagem.link).searchParams.get("token")
-      : null;
-
-    if (!token) {
+    await api("/api/auth/dev/reenviar-verificacao", {
+      metodo: "POST",
+      corpo: { email: perfil.usuario.email },
+    });
+    mostrarAviso(
+      avisoGlobal,
+      "E-mail de verificação simulado gerado. Consulte .local-outbox/emails.jsonl no servidor local e abra o link de verificação.",
+      "sucesso"
+    );
+  } catch (erro) {
+    if (erro.status === 404) {
       mostrarAviso(
         avisoGlobal,
-        "Nenhum link de verificação encontrado na outbox local. Saia e entre novamente para gerar um novo.",
+        "O reenvio automático não está disponível neste ambiente. Use o link de verificação recebido por e-mail.",
         "atencao"
       );
       return;
     }
-
-    await api("/api/auth/email/verificar", {
-      metodo: "POST",
-      corpo: { token },
-    });
-    perfil = await api("/api/auth/me");
-    renderizarAvisoVerificacao();
-    mostrarAviso(avisoGlobal, "E-mail confirmado. Você já pode contratar um plano.", "sucesso");
-    await carregarVisao();
-  } catch (erro) {
     mostrarAviso(avisoGlobal, descreverErro(erro), "erro");
   } finally {
     botao.disabled = false;
-    botao.textContent = "Confirmar e-mail (simulado)";
+    botao.textContent = "Reenviar verificação (ambiente local)";
   }
 }
 

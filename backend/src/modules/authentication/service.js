@@ -3,9 +3,9 @@ import { consultar, comTransacao } from "../../shared/db.js";
 import { enviarEmail } from "../../shared/mailer.js";
 import { auditar } from "../audit/audit.js";
 import {
+  AppError,
   erroConflito,
   erroNaoAutenticado,
-  erroProibido,
   erroValidacao,
 } from "../../shared/errors.js";
 import {
@@ -15,6 +15,8 @@ import {
   verificarSenha,
   verificarTotp,
 } from "../../shared/security.js";
+import { liberarTentativaMfa, reservarTentativaMfa } from "../../shared/mfa-limit-store.js";
+import { bloquearSessaoAtual, marcarSessaoMfa } from "./mfa-session.js";
 
 const SEGUNDOS_SESSAO = 8 * 60 * 60;
 const HASH_FICTICIO =
@@ -34,6 +36,10 @@ function normalizar(usuario) {
     mfa_habilitado: usuario.mfa_habilitado,
     trocar_senha: usuario.trocar_senha,
   };
+}
+
+export function erroSessaoInvalida() {
+  return new AppError(403, "sessao_invalida", "Sessao invalida.");
 }
 
 export async function criarSessao(client, usuario, { ip, userAgent, mfaVerificado = true }) {
@@ -166,10 +172,16 @@ export async function autenticarLogin({ email, senha }, contexto) {
   };
 }
 
-export async function concluirMfa(usuarioId, codigo, contexto) {
-  const { rows } = await consultar(
+// Executa toda a conclusao do MFA na mesma transacao: bloqueio da linha do
+// usuario, leitura de mfa_ultimo_passo, validacao da sessao atual, reserva
+// atomica da tentativa, verificacao do TOTP, consumo do passo, ativacao da
+// sessao e liberacao do contador do usuario. O chamador controla COMMIT ou
+// ROLLBACK, o que permite persistir o bloqueio mesmo quando o codigo falha.
+export async function concluirMfaNaTransacao(client, { usuarioId, sessaoId, codigo, ip }) {
+  // Ordem fixa de locks: usuario -> sessao -> limite do usuario -> limite do IP.
+  const { rows } = await client.query(
     `SELECT id, email, papel, mfa_segredo, mfa_habilitado, mfa_ultimo_passo
-     FROM usuarios WHERE id = $1 AND desativado_em IS NULL`,
+     FROM usuarios WHERE id = $1 AND desativado_em IS NULL FOR UPDATE`,
     [usuarioId]
   );
   const usuario = rows[0];
@@ -177,34 +189,76 @@ export async function concluirMfa(usuarioId, codigo, contexto) {
     throw erroValidacao("MFA nao esta habilitado para esta conta.", { mfa: "indisponivel" });
   }
 
+  // Sessao invalida e verificada antes de consumir qualquer tentativa.
+  const sessao = await bloquearSessaoAtual(client, { usuarioId, sessaoId });
+  if (!sessao.ok) {
+    throw erroSessaoInvalida();
+  }
+
+  // Reserva a tentativa antes de verificar o codigo. Assim duas requisicoes
+  // concorrentes nao podem ultrapassar os limites por usuario e por IP.
+  const reserva = await reservarTentativaMfa(client, usuarioId, ip);
+  if (!reserva.permitido) {
+    return {
+      ok: false,
+      motivo: "bloqueado",
+      bloqueioIniciado: reserva.bloqueioIniciado,
+      restante: reserva.restante,
+    };
+  }
+
   const passo = verificarTotp(usuario.mfa_segredo, codigo);
   if (passo === null) {
-    throw erroProibido("Codigo de verificacao invalido.");
+    // A reserva permanece contabilizada; o chamador confirma a transacao.
+    return { ok: false, motivo: "codigo_invalido" };
   }
   if (usuario.mfa_ultimo_passo !== null && passo <= usuario.mfa_ultimo_passo) {
-    throw erroProibido("Codigo de verificacao ja utilizado.");
+    return { ok: false, motivo: "codigo_reutilizado" };
   }
 
-  await comTransacao(async (client) => {
-    await client.query("UPDATE usuarios SET mfa_ultimo_passo = $2 WHERE id = $1", [
-      usuario.id,
-      passo,
-    ]);
-    await client.query(
-      "UPDATE sessoes SET mfa_verificado = true WHERE usuario_id = $1 AND revogada_em IS NULL",
-      [usuario.id]
-    );
-    await auditar(client, {
-      atorUsuarioId: usuario.id,
-      atorPapel: usuario.papel,
-      acao: "auth.mfa.concluido",
-      entidadeTipo: "usuario",
-      entidadeId: usuario.id,
-      ip: contexto.ip,
-    });
+  const consumido = await client.query(
+    `UPDATE usuarios SET mfa_ultimo_passo = $2
+     WHERE id = $1 AND (mfa_ultimo_passo IS NULL OR mfa_ultimo_passo < $2)`,
+    [usuario.id, passo]
+  );
+  if (consumido.rowCount !== 1) {
+    // Outra transacao consumiu o mesmo passo enquanto esperavamos o lock.
+    return { ok: false, motivo: "codigo_reutilizado" };
+  }
+
+  const ativacao = await marcarSessaoMfa(client, { usuarioId, sessaoId });
+  if (!ativacao.ok) {
+    throw erroSessaoInvalida();
+  }
+
+  await liberarTentativaMfa(client, usuarioId, ip);
+
+  await auditar(client, {
+    atorUsuarioId: usuario.id,
+    atorPapel: usuario.papel,
+    acao: "auth.mfa.concluido",
+    entidadeTipo: "usuario",
+    entidadeId: usuario.id,
+    metadados: { sessao_id: sessaoId },
+    ip,
   });
 
-  return { ok: true };
+  return { ok: true, motivo: "concluido" };
+}
+
+export async function concluirMfa(usuarioId, sessaoId, codigo, contexto) {
+  if (!usuarioId || !sessaoId) {
+    throw erroSessaoInvalida();
+  }
+
+  return comTransacao((client) =>
+    concluirMfaNaTransacao(client, {
+      usuarioId,
+      sessaoId,
+      codigo,
+      ip: contexto?.ip ?? null,
+    })
+  );
 }
 
 export async function encerrarSessao(sessaoId, usuarioId, contexto) {

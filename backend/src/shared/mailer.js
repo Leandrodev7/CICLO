@@ -30,18 +30,3 @@ export async function enviarEmail({ para, assunto, texto, link }) {
   logger.info("Email gravado na outbox local", { para, assunto, arquivo });
   return mensagem;
 }
-
-export async function lerOutbox(limite = 20) {
-  const { readFile } = await import("node:fs/promises");
-  try {
-    const conteudo = await readFile(path.join(config.outboxDir, "emails.jsonl"), "utf8");
-    return conteudo
-      .split("\n")
-      .filter(Boolean)
-      .slice(-limite)
-      .map((linha) => JSON.parse(linha));
-  } catch (erro) {
-    if (erro.code === "ENOENT") return [];
-    throw erro;
-  }
-}

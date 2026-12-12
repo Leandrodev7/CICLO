@@ -32,7 +32,9 @@ export function criarApp() {
 
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", false);
+  // Nao confiar em proxies por padrao. Se houver proxy reverso conhecido,
+  // TRUST_PROXY deve listar IPs/CIDRs explicitos (nunca true/*).
+  app.set("trust proxy", config.trustProxy);
 
   app.use((req, res, next) => {
     res.set({

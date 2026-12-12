@@ -15,6 +15,13 @@ import {
 const ABERTAS = ["pending_checkout", "active", "past_due", "cancel_scheduled"];
 
 export async function contratar(usuarioId, planoId, contexto) {
+  if (!provedorAtivoEhSimulador()) {
+    throw erroRegra(
+      "O provedor de pagamento externo esta desabilitado. Use o simulador.",
+      "provedor_desabilitado"
+    );
+  }
+
   const cliente = await obterClientePorUsuario(usuarioId);
 
   const { rows: usuarios } = await consultar(
