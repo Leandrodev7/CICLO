@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { exigirPapel } from "../authentication/middleware.js";
 import { listarEventos, receberEvento, reprocessarEvento } from "./service.js";
-import { uuid } from "../../shared/validate.js";
+import { uuid, paginacao } from "../../shared/validate.js";
 
 const SITUACOES = new Set(["pending", "processing", "processed", "failed", "ignored"]);
 
@@ -22,11 +22,8 @@ export const rotasAdminEventos = Router();
 
 rotasAdminEventos.get("/", exigirPapel("admin"), async (req, res) => {
   const situacao = SITUACOES.has(req.query.situacao) ? req.query.situacao : null;
-  const eventos = await listarEventos({
-    situacao,
-    limite: Number(req.query.limite ?? 50),
-    deslocamento: Number(req.query.deslocamento ?? 0),
-  });
+  const { limite, deslocamento } = paginacao(req.query);
+  const eventos = await listarEventos({ situacao, limite, deslocamento });
   res.json({ eventos });
 });
 

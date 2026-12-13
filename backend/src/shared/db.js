@@ -1,5 +1,6 @@
 import pg from "pg";
 import { config, validarBancoDeTeste } from "../config/index.js";
+import { montarConfiguracaoBanco } from "./tls-db.js";
 
 const { Pool, types } = pg;
 
@@ -13,7 +14,7 @@ if (config.teste) {
 types.setTypeParser(20, (valor) => Number(valor));
 
 export const pool = new Pool({
-  connectionString: config.databaseUrl,
+  ...montarConfiguracaoBanco(config.databaseUrl, config.ambiente),
   max: 10,
   idleTimeoutMillis: 10_000,
   connectionTimeoutMillis: 5_000,

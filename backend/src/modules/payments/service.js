@@ -232,7 +232,11 @@ export async function simularPagamento(token, resultado, { ip } = {}) {
   }
 
   const pagamento = consumo.pagamento;
-  const evento = simulador.montarEvento({ tipo, idExterno: pagamento.id_externo });
+  const evento = simulador.montarEvento({
+    tipo,
+    idExterno: pagamento.id_externo,
+    valorCentavos: pagamento.valor_centavos,
+  });
   const corpoBruto = JSON.stringify(evento);
   const assinatura = simulador.assinar(corpoBruto);
 
@@ -267,6 +271,7 @@ export async function estornarPagamento(pagamentoId, contexto) {
     const evento = simulador.montarEvento({
       tipo: "payment.refunded",
       idExterno: pagamento.id_externo,
+      valorCentavos: pagamento.valor_centavos,
     });
     const corpoBruto = JSON.stringify(evento);
     await receberEvento({

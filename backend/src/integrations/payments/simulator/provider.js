@@ -53,14 +53,36 @@ export function normalizarEvento(corpo) {
   };
 }
 
-export function montarEvento({ tipo, idExterno, ocorridoEm = new Date() }) {
+// Allowlist do payload persistido: apenas o necessario para processar e
+// reprocessar o evento. Qualquer outro campo do corpo (dados de cartao,
+// documento, e-mail, endereco) e descartado antes de ir para o banco.
+export function selecionarPayload(corpo) {
   return {
+    id: corpo?.id ?? null,
+    type: corpo?.type ?? null,
+    external_id: corpo?.external_id ?? null,
+    occurred_at: corpo?.occurred_at ?? null,
+    valor_centavos: corpo?.valor_centavos ?? null,
+  };
+}
+
+export function montarEvento({ tipo, idExterno, valorCentavos, ocorridoEm = new Date() }) {
+  const evento = {
     id: `evt_${randomBytes(12).toString("hex")}`,
     type: tipo,
     external_id: idExterno,
     occurred_at: ocorridoEm.toISOString(),
     provider: "simulator",
   };
+  // O simulador carrega o valor em centavos inteiros, exercitando a mesma
+  // validacao de consistencia aplicada aos provedores externos.
+  if (valorCentavos !== undefined) {
+    if (!Number.isSafeInteger(valorCentavos) || valorCentavos < 0) {
+      throw new Error("valorCentavos do simulador deve ser inteiro nao negativo.");
+    }
+    evento.valor_centavos = valorCentavos;
+  }
+  return evento;
 }
 
 export function assinar(corpoBruto) {

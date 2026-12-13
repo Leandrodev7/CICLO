@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { enviarEmail } from "../../shared/mailer.js";
 import { config } from "../../config/index.js";
 import {
   AppError,
@@ -8,9 +7,12 @@ import {
   erroValidacao,
 } from "../../shared/errors.js";
 import {
+  aplicarAtrasoLogin,
+  atrasoProgressivoLogin,
   criarLimitador,
   podeTentarLogin,
   registrarFalhaLogin,
+  registrarTentativaLoginGlobal,
   limparFalhasLogin,
 } from "../../shared/ratelimit.js";
 import { auditar } from "../audit/audit.js";
@@ -23,6 +25,7 @@ import {
   erroSessaoInvalida,
   obterPerfil,
   redefinirSenha,
+  reenviarVerificacao,
   registrarCliente,
   solicitarRedefinicao,
   verificarEmail,
@@ -101,6 +104,12 @@ rotasAutenticacao.post("/login", limitarLoginPorIp, async (req, res) => {
   const corpo = objeto(req.body);
   const dadosEmail = email(corpo.email);
   const senhaInformada = typeof corpo.senha === "string" ? corpo.senha : "";
+
+  // Teto global suave por conta (todos os IPs somados): atrasa de forma
+  // progressiva, mas nunca bloqueia a conta. Aplicado antes de qualquer
+  // decisao para nao revelar se o e-mail existe.
+  const tentativasGlobais = await registrarTentativaLoginGlobal(dadosEmail);
+  await aplicarAtrasoLogin(atrasoProgressivoLogin(tentativasGlobais));
 
   const estado = await podeTentarLogin(dadosEmail, req.ip);
   if (!estado.permitido) {
@@ -211,17 +220,13 @@ rotasAutenticacao.post("/senha/redefinir", limitarSenha, async (req, res) => {
   res.json({ ok: true });
 });
 
-// Apenas desenvolvimento/teste: reenvio simulado, sem expor tokens por HTTP.
+// Apenas desenvolvimento/teste: emite novo token e invalida os anteriores.
+// A resposta e sempre generica, sem revelar existencia de conta.
 if (!config.producao) {
   rotasAutenticacao.post("/dev/reenviar-verificacao", limitarVerificacaoEmail, async (req, res) => {
     const corpo = objeto(req.body);
     const destino = email(corpo.email);
-    await enviarEmail({
-      para: destino,
-      assunto: "Verificacao reenviada (simulado)",
-      texto: "Reenvio solicitado em ambiente local.",
-      link: `${config.appUrl}/verificar-email?token=exemplo-local`,
-    });
+    await reenviarVerificacao(destino, { ip: req.ip });
     res.status(202).json({ ok: true });
   });
 }

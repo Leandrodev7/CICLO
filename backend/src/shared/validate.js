@@ -43,11 +43,47 @@ export function uuid(valor, campo = "id") {
 }
 
 export function inteiroPositivo(valor, campo) {
-  const numero = typeof valor === "number" ? valor : Number(valor);
+  let numero;
+  if (typeof valor === "number") {
+    numero = valor;
+  } else if (typeof valor === "string" && /^\d+$/.test(valor.trim())) {
+    numero = Number(valor.trim());
+  } else {
+    // Rejeita coercao implicita (arrays, booleanos, "1e3", "49.90", "4900abc").
+    throw erroValidacao("Campo invalido.", { [campo]: "inteiro positivo" });
+  }
   if (!Number.isSafeInteger(numero) || numero <= 0) {
     throw erroValidacao("Campo invalido.", { [campo]: "inteiro positivo" });
   }
   return numero;
+}
+
+// Le um parametro inteiro nao negativo da query string. Valores ausentes usam
+// o padrao; qualquer coisa que nao seja inteiro (NaN, decimal, expoente,
+// negativo, array, texto) e recusada com 422. Sem essa validacao,
+// `Number(req.query.limite)` produzia NaN e o PostgreSQL respondia com erro
+// 500 em LIMIT/OFFSET.
+function inteiroDaQuery(valor, campo, padrao) {
+  if (valor === undefined || valor === "") return padrao;
+  if (typeof valor !== "string" || !/^\d+$/.test(valor)) {
+    throw erroValidacao("Parametro invalido.", { [campo]: "inteiro nao negativo" });
+  }
+  const numero = Number(valor);
+  if (!Number.isSafeInteger(numero)) {
+    throw erroValidacao("Parametro invalido.", { [campo]: "inteiro nao negativo" });
+  }
+  return numero;
+}
+
+export function paginacao(query = {}, { padrao = 50, maximo = 100 } = {}) {
+  const limite = inteiroDaQuery(query.limite, "limite", padrao);
+  const deslocamento = inteiroDaQuery(query.deslocamento, "deslocamento", 0);
+  if (limite < 1 || limite > maximo) {
+    throw erroValidacao("Parametro invalido.", {
+      limite: `entre 1 e ${maximo}`,
+    });
+  }
+  return { limite, deslocamento };
 }
 
 export function enumerado(valor, campo, opcoes) {

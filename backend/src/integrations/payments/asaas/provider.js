@@ -83,6 +83,21 @@ export function normalizarEvento(corpo) {
   };
 }
 
+// Allowlist do payload persistido. A Asaas envia dezenas de campos, incluindo
+// dados do cliente e do meio de pagamento; guardamos apenas identificador,
+// tipo, referencia do pagamento e valor (necessarios para aplicar e auditar o
+// evento).
+export function selecionarPayload(corpo) {
+  return {
+    id: corpo?.id ?? null,
+    event: corpo?.event ?? null,
+    payment: {
+      id: corpo?.payment?.id ?? null,
+      value: corpo?.payment?.value ?? null,
+    },
+  };
+}
+
 export async function estornar(pagamento) {
   const corpo = await chamar(`/payments/${encodeURIComponent(pagamento.id_externo)}/refund`, {
     method: "POST",

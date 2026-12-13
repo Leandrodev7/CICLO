@@ -2,7 +2,7 @@ import { Router } from "express";
 import { exigirPapel } from "../authentication/middleware.js";
 import { config } from "../../config/index.js";
 import { criarLimitador } from "../../shared/ratelimit.js";
-import { objeto, texto, uuid } from "../../shared/validate.js";
+import { objeto, texto, uuid, paginacao } from "../../shared/validate.js";
 import { obterClientePorUsuario } from "../customers/service.js";
 import {
   estornarPagamento,
@@ -20,11 +20,12 @@ const SITUACOES = new Set(["pending", "confirmed", "overdue", "failed", "cancele
 export const rotasPagamentos = Router();
 
 rotasPagamentos.get("/", exigirPapel("cliente"), async (req, res) => {
+  const { limite, deslocamento } = paginacao(req.query);
   const cliente = await obterClientePorUsuario(req.usuario.id);
   const pagamentos = await listarPagamentosCliente(cliente.id, {
     situacao: SITUACOES.has(req.query.situacao) ? req.query.situacao : null,
-    limite: Number(req.query.limite ?? 50),
-    deslocamento: Number(req.query.deslocamento ?? 0),
+    limite,
+    deslocamento,
   });
   res.json({ pagamentos });
 });
@@ -73,11 +74,12 @@ rotasCheckout.post("/:token/simular", limitarCheckout, exigirSimuladorPublico, a
 export const rotasAdminPagamentos = Router();
 
 rotasAdminPagamentos.get("/", exigirPapel("admin"), async (req, res) => {
+  const { limite, deslocamento } = paginacao(req.query);
   const pagamentos = await listarPagamentosAdmin({
     situacao: SITUACOES.has(req.query.situacao) ? req.query.situacao : null,
     clienteId: req.query.cliente_id ? uuid(req.query.cliente_id, "cliente_id") : null,
-    limite: Number(req.query.limite ?? 50),
-    deslocamento: Number(req.query.deslocamento ?? 0),
+    limite,
+    deslocamento,
   });
   res.json({ pagamentos });
 });

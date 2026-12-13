@@ -1,5 +1,6 @@
 import { consultar, comTransacao } from "../../shared/db.js";
 import { erroNaoEncontrado } from "../../shared/errors.js";
+import { mascararDocumento } from "../../shared/documento.js";
 import { auditar } from "../audit/audit.js";
 
 export async function obterClientePorUsuario(usuarioId) {
@@ -88,6 +89,10 @@ export async function obterClienteAdmin(id) {
   );
   if (!rows[0]) throw erroNaoEncontrado("Cliente nao encontrado.");
 
+  // A ficha administrativa nao precisa do documento completo; o titular
+  // continua vendo o valor integral em /api/auth/me.
+  const cliente = { ...rows[0], documento: mascararDocumento(rows[0].documento) };
+
   const assinaturas = await consultar(
     `SELECT id, plano_nome, preco_centavos, periodicidade, situacao,
             periodo_inicio, periodo_fim, cancelar_no_fim, criado_em
@@ -96,5 +101,5 @@ export async function obterClienteAdmin(id) {
     [id]
   );
 
-  return { ...rows[0], assinaturas: assinaturas.rows };
+  return { ...cliente, assinaturas: assinaturas.rows };
 }

@@ -11,6 +11,7 @@ import {
 } from "../helpers/fixtures.js";
 import { consultar } from "../helpers/db.js";
 import { totp } from "../../src/shared/security.js";
+import { chaveLoginGlobal } from "../../src/shared/ratelimit.js";
 
 let servidor;
 let http;
@@ -244,4 +245,48 @@ test("forca bruta e bloqueada apos cinco falhas por conta", async () => {
   assert.equal(bloqueado.status, 403);
   assert.ok(Number(bloqueado.headers.get("retry-after")) > 0);
   assert.match(bloqueado.corpo.erro.mensagem, /Muitas tentativas/);
+});
+
+test("teto global suave atrasa login distribuido sem bloquear a conta", async () => {
+  await criarClienteDireto({ email: "global@ciclo.local", senha: SENHA_PADRAO });
+
+  // Logins corretos nao alimentam o bloqueio por conta, apenas o contador
+  // global. A partir da 11a tentativa na janela, a resposta e atrasada.
+  const tempos = [];
+  for (let i = 1; i <= 12; i += 1) {
+    const inicio = process.hrtime.bigint();
+    const resposta = await http.post("/api/auth/login", {
+      email: "global@ciclo.local",
+      senha: SENHA_PADRAO,
+    });
+    tempos.push(Number(process.hrtime.bigint() - inicio) / 1e6);
+
+    assert.equal(resposta.status, 200, `tentativa ${i}`);
+    assert.equal(resposta.headers.get("retry-after"), null, `tentativa ${i}`);
+  }
+
+  // Padroes: 10 tentativas sem atraso; 11a = 200ms; 12a = 400ms.
+  assert.ok(tempos[10] >= 150, `11a tentativa rapida demais: ${tempos[10]}ms`);
+  assert.ok(tempos[11] >= 300, `12a tentativa rapida demais: ${tempos[11]}ms`);
+  assert.ok(
+    tempos[10] + tempos[11] >= 450,
+    `soma do atraso insuficiente: ${tempos[10] + tempos[11]}ms`
+  );
+
+  // O contador global existe, nao guarda o e-mail em claro e nunca bloqueia.
+  const { rows } = await consultar(
+    "SELECT chave, contador, bloqueado_ate FROM limites_tentativas WHERE chave = $1",
+    [chaveLoginGlobal("global@ciclo.local")]
+  );
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].contador, 12);
+  assert.equal(rows[0].bloqueado_ate, null);
+  assert.equal(rows[0].chave.includes("global@ciclo.local"), false);
+
+  // A conta continua autenticando: o teto e apenas um atraso.
+  const depois = await http.post("/api/auth/login", {
+    email: "global@ciclo.local",
+    senha: SENHA_PADRAO,
+  });
+  assert.equal(depois.status, 200);
 });

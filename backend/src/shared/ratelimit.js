@@ -1,5 +1,6 @@
 import { config } from "../config/index.js";
 import { consultar } from "./db.js";
+import { sha256 } from "./security.js";
 
 export async function verificarBloqueio(chave) {
   const { rows } = await consultar(
@@ -75,6 +76,54 @@ export async function limparFalhasLogin(email, ip) {
   const chaves = chavesLogin(email, ip);
   await limparFalhas(chaves.conta);
   await limparFalhas(chaves.ip);
+}
+
+// Teto global suave por conta. A chave e o hash do e-mail normalizado, de modo
+// que o banco nao guarda o endereco em claro e a contagem vale para todos os
+// IPs (login distribuido). Diferente de `registrarFalha`, nunca define
+// `bloqueado_ate`: apenas informa quantas tentativas houve na janela.
+export function chaveLoginGlobal(email) {
+  return `login:global:${sha256(String(email).toLowerCase())}`;
+}
+
+export async function registrarTentativaLoginGlobal(email) {
+  const segundos = Math.max(1, Math.round(config.limites.janelaLoginGlobalMs / 1000));
+  const { rows } = await consultar(
+    `INSERT INTO limites_tentativas (chave, contador, janela_inicio)
+     VALUES ($1, 1, now())
+     ON CONFLICT (chave) DO UPDATE SET
+       contador = CASE
+         WHEN limites_tentativas.janela_inicio < now() - ($2 || ' seconds')::interval
+         THEN 1 ELSE limites_tentativas.contador + 1 END,
+       janela_inicio = CASE
+         WHEN limites_tentativas.janela_inicio < now() - ($2 || ' seconds')::interval
+         THEN now() ELSE limites_tentativas.janela_inicio END,
+       atualizado_em = now()
+     RETURNING contador`,
+    [chaveLoginGlobal(email), segundos]
+  );
+  return Number(rows[0]?.contador ?? 1);
+}
+
+// Atraso progressivo e limitado: zero ate o limiar; depois cresce em passos
+// lineares ate o teto. Calculo puro (sem I/O) para ser testavel.
+export function atrasoProgressivoLogin(
+  contador,
+  {
+    apartirDe = config.limites.loginTentativasGlobais,
+    passoMs = config.limites.loginAtrasoPassoMs,
+    maxMs = config.limites.loginAtrasoMaxMs,
+  } = {}
+) {
+  const excedente = Number(contador) - apartirDe;
+  if (!Number.isFinite(excedente) || excedente <= 0) return 0;
+  return Math.min(Math.floor(excedente) * passoMs, maxMs);
+}
+
+export async function aplicarAtrasoLogin(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return 0;
+  await new Promise((resolver) => setTimeout(resolver, ms));
+  return ms;
 }
 
 // Limites genericos por rota, persistidos no PostgreSQL (mesma tabela dos

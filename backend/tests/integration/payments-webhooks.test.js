@@ -12,6 +12,7 @@ import {
 } from "../helpers/fixtures.js";
 import { loginAdmin, loginCliente } from "../helpers/sessao.js";
 import { eventoAssinado, enviarWebhook } from "../helpers/webhook.js";
+import { assinar, montarEvento } from "../../src/integrations/payments/simulator/provider.js";
 import {
   processarEventos,
   recuperarEventosTravados,
@@ -140,6 +141,85 @@ test("evento duplicado e persistido uma vez e nao duplica efeito financeiro", as
     ).rows[0].total,
     1
   );
+});
+
+test("webhook persiste apenas a allowlist e mantem HMAC/replay", async () => {
+  const { pagamento } = await criarContrato();
+
+  const base = montarEvento({
+    tipo: "payment.confirmed",
+    idExterno: pagamento.id_externo,
+  });
+  const corpoCompleto = {
+    ...base,
+    valor_centavos: pagamento.valor_centavos,
+    customer: {
+      name: "Ana Demo",
+      email: "ana@exemplo.local",
+      document: "123.456.789-01",
+    },
+    card: {
+      holder: "Ana Demo",
+      number: "4111 1111 1111 1111",
+      cvv: "123",
+    },
+    metadata: { segredo: "nao-persistir" },
+  };
+  const corpo = JSON.stringify(corpoCompleto);
+  const assinatura = assinar(corpo);
+
+  const primeira = await http.enviar("POST", "/api/webhooks/simulator", corpo, {
+    cabecalhos: {
+      "content-type": "application/json",
+      "x-ciclo-signature": assinatura,
+    },
+  });
+  assert.equal(primeira.status, 200);
+  assert.equal(primeira.corpo.duplicado, false);
+
+  const registro = await eventoPorId(base.id);
+  assert.deepEqual(registro.payload, {
+    id: base.id,
+    type: "payment.confirmed",
+    external_id: pagamento.id_externo,
+    occurred_at: base.occurred_at,
+    valor_centavos: pagamento.valor_centavos,
+  });
+
+  // Nenhum campo sensivel do corpo cru chega ao banco.
+  const payloadBruto = JSON.stringify(registro.payload);
+  for (const proibido of [
+    "4111",
+    "cvv",
+    "123.456.789-01",
+    "ana@exemplo.local",
+    "nao-persistir",
+  ]) {
+    assert.equal(payloadBruto.includes(proibido), false, `payload vazou: ${proibido}`);
+  }
+
+  // Replay identico: idempotente, sem novo evento e sem alterar o payload.
+  const segunda = await http.enviar("POST", "/api/webhooks/simulator", corpo, {
+    cabecalhos: {
+      "content-type": "application/json",
+      "x-ciclo-signature": assinatura,
+    },
+  });
+  assert.equal(segunda.status, 200);
+  assert.equal(segunda.corpo.duplicado, true);
+  assert.equal(await contar("eventos_provedor"), 1);
+  assert.deepEqual((await eventoPorId(base.id)).payload, registro.payload);
+
+  // O HMAC cobre os bytes crus: alterar um caractere invalida a assinatura.
+  const adulterado = corpo.replace("Ana Demo", "Ana Dem0");
+  const terceira = await http.enviar("POST", "/api/webhooks/simulator", adulterado, {
+    cabecalhos: {
+      "content-type": "application/json",
+      "x-ciclo-signature": assinatura,
+    },
+  });
+  assert.equal(terceira.status, 401);
+  assert.equal(await contar("eventos_provedor"), 1);
 });
 
 test("eventos simultaneos e conflitantes nao duplicam confirmacao", async () => {

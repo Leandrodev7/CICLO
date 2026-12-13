@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { exigirPapel } from "../authentication/middleware.js";
 import { consultar } from "../../shared/db.js";
+import { paginacao } from "../../shared/validate.js";
 
 export const rotasAuditoria = Router();
 
@@ -21,8 +22,7 @@ rotasAuditoria.get("/", exigirPapel("admin"), async (req, res) => {
     filtros.push(`entidade_id = $${parametros.length}`);
   }
 
-  const limite = Math.min(Math.max(Number(req.query.limite ?? 50), 1), 100);
-  const deslocamento = Math.max(Number(req.query.deslocamento ?? 0), 0);
+  const { limite, deslocamento } = paginacao(req.query);
   parametros.push(limite, deslocamento);
 
   const { rows } = await consultar(

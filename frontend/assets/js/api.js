@@ -89,7 +89,9 @@ export function descreverErro(erro) {
 }
 
 export function formatarMoeda(centavos) {
-  return (Number(centavos) / 100).toLocaleString("pt-BR", {
+  const numero = Number(centavos);
+  if (!Number.isSafeInteger(numero) || numero < 0) return "—";
+  return (numero / 100).toLocaleString("pt-BR", {
     style: "currency",
     currency: "BRL",
   });
@@ -204,22 +206,77 @@ export function ocuparBotao(botao, ocupado, texto = "Processando…") {
   }
 }
 
-export function paraCentavos(valor) {
-  let texto = String(valor ?? "").trim().replace(/[^\d.,-]/g, "");
-  if (!texto) return Number.NaN;
-  if (texto.includes(",")) {
-    texto = texto.replace(/\./g, "").replace(",", ".");
-  } else if (texto.includes(".")) {
-    const partes = texto.split(".");
-    const decimal = partes.pop();
-    texto = `${partes.join("")}.${decimal}`;
+// Converte um valor monetario digitado pelo usuario (decimal textual) em
+// centavos inteiros. Mesmas regras do backend (`shared/money.js`): no maximo
+// duas casas decimais, sem sinal, sem expoente e sem formato ambiguo.
+//
+// Regras adicionais para digitacao em pt-BR:
+// - aceita "." ou "," como separador decimal;
+// - aceita separador de milhar apenas quando o agrupamento e inequivoco
+//   ("1.234,56" e "1,234.56"). Valores como "1.234" ou "1,234" sao ambiguos
+//   (milhar ou tres casas decimais) e sao recusados.
+//
+// Retorna Number.NaN para qualquer entrada invalida, sem arredondar.
+const DECIMAL_SIMPLES = /^(\d+)(?:[.,](\d{1,2}))?$/;
+// Milhar com "." (pt-BR) so e aceito com dois ou mais grupos, para nao
+// confundir "1.234" (milhar ou tres casas decimais?) com um valor valido.
+const MILHAR_PONTO = /^(\d{1,3}(?:\.\d{3}){2,})(?:,(\d{1,2}))?$/;
+const MILHAR_PONTO_DECIMAL = /^(\d{1,3}(?:\.\d{3})+),(\d{1,2})$/;
+const MILHAR_VIRGULA = /^(\d{1,3}(?:,\d{3}){2,})(?:\.(\d{1,2}))?$/;
+const MILHAR_VIRGULA_DECIMAL = /^(\d{1,3}(?:,\d{3})+)\.(\d{1,2})$/;
+const LIMITE_SEGURO_CENTAVOS = BigInt(Number.MAX_SAFE_INTEGER);
+
+function textoDecimal(valor) {
+  if (typeof valor === "string") return valor.trim();
+  if (typeof valor === "number") {
+    // String() devolve a representacao decimal mais curta, sem arredondar.
+    // Expoentes (1e-7) e decimais longos sao recusados pelo padrao abaixo.
+    return Number.isFinite(valor) ? String(valor) : null;
   }
-  const numero = Number(texto);
-  return Number.isFinite(numero) ? Math.round(numero * 100) : Number.NaN;
+  return null;
 }
 
+export function paraCentavos(valor) {
+  const texto = textoDecimal(valor);
+  if (texto === null || texto === "") return Number.NaN;
+
+  let partes = DECIMAL_SIMPLES.exec(texto);
+  let inteiros;
+  let decimais = "";
+
+  if (partes) {
+    inteiros = partes[1];
+    decimais = partes[2] ?? "";
+  } else if ((partes = MILHAR_PONTO_DECIMAL.exec(texto))) {
+    inteiros = partes[1].replaceAll(".", "");
+    decimais = partes[2];
+  } else if ((partes = MILHAR_VIRGULA_DECIMAL.exec(texto))) {
+    inteiros = partes[1].replaceAll(",", "");
+    decimais = partes[2];
+  } else if ((partes = MILHAR_PONTO.exec(texto))) {
+    inteiros = partes[1].replaceAll(".", "");
+    decimais = partes[2] ?? "";
+  } else if ((partes = MILHAR_VIRGULA.exec(texto))) {
+    inteiros = partes[1].replaceAll(",", "");
+    decimais = partes[2] ?? "";
+  } else {
+    return Number.NaN;
+  }
+
+  const centavos =
+    BigInt(inteiros) * 100n + BigInt(decimais.padEnd(2, "0") || "0");
+  if (centavos > LIMITE_SEGURO_CENTAVOS) return Number.NaN;
+  return Number(centavos);
+}
+
+// Formata centavos inteiros como "1234,56" (sem separador de milhar), que e o
+// formato usado no campo de preco do admin.
 export function deCentavos(centavos) {
-  return (Number(centavos) / 100).toFixed(2).replace(".", ",");
+  const numero = Number(centavos);
+  if (!Number.isSafeInteger(numero) || numero < 0) return "";
+  const inteiros = Math.floor(numero / 100);
+  const resto = String(numero % 100).padStart(2, "0");
+  return `${inteiros},${resto}`;
 }
 
 export function parametroUrl(nome) {

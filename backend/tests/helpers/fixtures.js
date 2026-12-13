@@ -12,6 +12,7 @@ export async function criarClienteDireto({
   senha = SENHA_PADRAO,
   nome = "Cliente Teste",
   verificado = true,
+  documento = null,
 } = {}) {
   const hash = await hashSenha(senha);
   const { rows } = await consultar(
@@ -22,9 +23,9 @@ export async function criarClienteDireto({
   );
   const usuarioId = rows[0].id;
   const cliente = await consultar(
-    `INSERT INTO clientes (usuario_id, nome_completo)
-     VALUES ($1, $2) RETURNING id`,
-    [usuarioId, nome]
+    `INSERT INTO clientes (usuario_id, nome_completo, documento)
+     VALUES ($1, $2, $3) RETURNING id`,
+    [usuarioId, nome, documento]
   );
   return { usuarioId, clienteId: cliente.rows[0].id, email, senha };
 }

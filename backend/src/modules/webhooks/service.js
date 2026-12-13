@@ -46,13 +46,20 @@ export async function receberEvento({ provedor, corpoBruto, cabecalhos, ip }) {
     throw new AppError(422, "evento_invalido", "Evento sem identificador ou tipo reconhecido.");
   }
 
+  // Allowlist: o corpo cru serve para validar HMAC e normalizar, mas o que vai
+  // para o banco e apenas o conjunto minimo de campos. Se o provedor nao
+  // declarar a allowlist, falha fechado (payload vazio) em vez de gravar tudo.
+  const payload = typeof integracao.selecionarPayload === "function"
+    ? integracao.selecionarPayload(corpo)
+    : {};
+
   const { rows } = await consultar(
     `INSERT INTO eventos_provedor
        (provedor, id_evento_externo, tipo, payload, assinatura_valida, situacao, proxima_tentativa_em)
      VALUES ($1, $2, $3, $4::jsonb, true, 'pending', now())
      ON CONFLICT (provedor, id_evento_externo) DO NOTHING
      RETURNING id, recebido_em`,
-    [provedor, normalizado.idEvento, normalizado.tipo, JSON.stringify(corpo)]
+    [provedor, normalizado.idEvento, normalizado.tipo, JSON.stringify(payload)]
   );
 
   if (rows.length === 0) {

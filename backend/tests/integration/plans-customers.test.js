@@ -151,6 +151,47 @@ test("rotas administrativas negam acesso a cliente", async () => {
   assert.equal((await http.get("/api/admin/eventos")).status, 403);
 });
 
+test("paginacao invalida responde 422 em vez de erro 500", async () => {
+  const admin = await criarAdminDireto({ email: "admin@ciclo.local" });
+  const cliente = await criarClienteDireto({ email: "limite@ciclo.local" });
+  await loginAdmin(http, admin);
+
+  const rotasAdmin = [
+    "/api/admin/clientes",
+    "/api/admin/pagamentos",
+    "/api/admin/assinaturas",
+    "/api/admin/eventos",
+    "/api/admin/auditoria",
+  ];
+  const queriesInvalidas = [
+    "?limite=abc",
+    "?limite=0",
+    "?limite=101",
+    "?limite=1.5",
+    "?limite=1e3",
+    "?deslocamento=-1",
+    "?deslocamento=abc",
+  ];
+
+  for (const rota of rotasAdmin) {
+    for (const query of queriesInvalidas) {
+      const resposta = await http.get(`${rota}${query}`);
+      assert.equal(resposta.status, 422, `${rota}${query} -> ${resposta.status}`);
+      assert.equal(resposta.corpo.erro.codigo, "validacao", `${rota}${query}`);
+    }
+    const valida = await http.get(`${rota}?limite=10&deslocamento=0`);
+    assert.equal(valida.status, 200, `${rota} com paginacao valida`);
+  }
+
+  // A rota do cliente usa o mesmo validador.
+  http.limparSessao();
+  await loginCliente(http, cliente);
+  const invalida = await http.get("/api/pagamentos?limite=abc");
+  assert.equal(invalida.status, 422);
+  const valida = await http.get("/api/pagamentos?limite=10");
+  assert.equal(valida.status, 200);
+});
+
 test("admin lista clientes e consulta ficha individual", async () => {
   const admin = await criarAdminDireto({ email: "admin@ciclo.local" });
   const cliente = await criarClienteDireto({
@@ -173,4 +214,58 @@ test("admin lista clientes e consulta ficha individual", async () => {
     "/api/admin/clientes/3f6f0f7e-3a2b-4c1d-8e9f-0123456789ab"
   );
   assert.equal(inexistente.status, 404);
+});
+
+test("documento e mascarado na ficha admin e integral para o titular", async () => {
+  const admin = await criarAdminDireto({ email: "admin@ciclo.local" });
+  const cpf = await criarClienteDireto({
+    email: "cpf@ciclo.local",
+    documento: "123.456.789-01",
+  });
+  const cnpj = await criarClienteDireto({
+    email: "cnpj@ciclo.local",
+    documento: "12.345.678/0001-95",
+  });
+
+  // O titular continua vendo o documento completo.
+  http.limparSessao();
+  await loginCliente(http, cpf);
+  const euCpf = await http.get("/api/auth/me");
+  assert.equal(euCpf.status, 200);
+  assert.equal(euCpf.corpo.cliente.documento, "123.456.789-01");
+
+  http.limparSessao();
+  await loginCliente(http, cnpj);
+  const euCnpj = await http.get("/api/auth/me");
+  assert.equal(euCnpj.status, 200);
+  assert.equal(euCnpj.corpo.cliente.documento, "12.345.678/0001-95");
+
+  // A ficha administrativa devolve apenas a mascara do tipo correto.
+  http.limparSessao();
+  await loginAdmin(http, admin);
+
+  const fichaCpf = await http.get(`/api/admin/clientes/${cpf.clienteId}`);
+  assert.equal(fichaCpf.status, 200);
+  assert.equal(fichaCpf.corpo.cliente.documento, "***.***.***-01");
+  assert.equal(
+    JSON.stringify(fichaCpf.corpo).includes("123.456.789-01"),
+    false,
+    "ficha admin expos o CPF completo"
+  );
+
+  const fichaCnpj = await http.get(`/api/admin/clientes/${cnpj.clienteId}`);
+  assert.equal(fichaCnpj.status, 200);
+  assert.equal(fichaCnpj.corpo.cliente.documento, "**.***.***/****-95");
+  assert.equal(
+    JSON.stringify(fichaCnpj.corpo).includes("12.345.678/0001-95"),
+    false,
+    "ficha admin expos o CNPJ completo"
+  );
+
+  // A listagem administrativa nao devolve documento.
+  const lista = await http.get("/api/admin/clientes");
+  assert.equal(lista.status, 200);
+  for (const cliente of lista.corpo.clientes) {
+    assert.equal("documento" in cliente, false, cliente.email);
+  }
 });

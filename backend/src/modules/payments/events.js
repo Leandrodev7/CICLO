@@ -3,6 +3,7 @@ import { logger } from "../../shared/logger.js";
 import { sha256 } from "../../shared/security.js";
 import { auditar } from "../audit/audit.js";
 import { adicionarPeriodo, dataISO, gerarCobrancaSimulada, inserirPagamento } from "./billing.js";
+import { validarValorDoEvento } from "./valores.js";
 
 function dataDoEvento(evento) {
   const bruto = evento.payload?.occurred_at;
@@ -80,6 +81,8 @@ async function criarRenovacao(client, pagamento, assinatura) {
 
 export async function aplicarEvento(client, evento) {
   const pagamento = await bloquearPagamento(client, evento);
+  // O valor informado pelo provedor precisa bater com o valor persistido.
+  validarValorDoEvento(evento, pagamento);
   const ocorridoEm = dataDoEvento(evento);
   const tipo = evento.tipo;
 

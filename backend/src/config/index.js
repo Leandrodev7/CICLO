@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import net from "node:net";
 import path from "node:path";
 import pg from "pg";
+import { exigirSslVerificado } from "../shared/tls-db.js";
 
 const AMBIENTES = new Set(["development", "test", "production"]);
 
@@ -125,6 +126,13 @@ export const config = Object.freeze({
     tentativasLoginPorIp: 20,
     janelaLoginMs: 15 * 60 * 1000,
     bloqueioLoginMs: 15 * 60 * 1000,
+    // Teto global suave por conta: a partir da N-esima tentativa na janela
+    // (somando todos os IPs), cada tentativa espera um pouco mais. Nunca
+    // bloqueia: serve para encarecer ataque distribuido sem travar a conta.
+    loginTentativasGlobais: inteiroPositivo("LOGIN_TENTATIVAS_GLOBAIS", 10),
+    loginAtrasoPassoMs: inteiroPositivo("LOGIN_ATRASO_PASSO_MS", 200),
+    loginAtrasoMaxMs: inteiroPositivo("LOGIN_ATRASO_MAX_MS", 2000),
+    janelaLoginGlobalMs: inteiroPositivo("LOGIN_JANELA_GLOBAL_MS", 60 * 60 * 1000),
     tentativasMfaPorUsuario: inteiroPositivo("MFA_TENTATIVAS_POR_USUARIO", 5),
     tentativasMfaPorIp: inteiroPositivo("MFA_TENTATIVAS_POR_IP", 20),
     janelaMfaMs: inteiroPositivo("MFA_JANELA_MS", 15 * 60 * 1000),
@@ -140,6 +148,12 @@ export const config = Object.freeze({
 export function validarConfiguracao() {
   if (!config.databaseUrl) {
     throw new Error("DATABASE_URL nao configurada. Veja backend/.env.example.");
+  }
+  // Em producao o banco so pode ser acessado com verificacao completa do
+  // certificado e do hostname. Validado antes dos demais checks para nunca
+  // iniciar com um modo TLS inseguro.
+  if (config.producao) {
+    exigirSslVerificado(config.databaseUrl, config.ambiente);
   }
   if (config.producao && config.provedorPagamento === "simulator") {
     throw new Error(

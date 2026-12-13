@@ -7,6 +7,7 @@ import {
   enumerado,
   inteiroPositivo,
   objeto,
+  paginacao,
   senha,
   texto,
   uuid,
@@ -56,8 +57,38 @@ test("uuid so aceita UUID valido", () => {
 
 test("inteiroPositivo rejeita zero, negativos e floats", () => {
   assert.equal(inteiroPositivo("4900", "preco"), 4900);
-  for (const invalido of [0, -1, 1.5, "abc", null]) {
+  for (const invalido of [0, -1, 1.5, "abc", null, "1e3", "49.90", [4900], true]) {
     assert.ok(erroDe(() => inteiroPositivo(invalido, "preco")), String(invalido));
+  }
+});
+
+test("paginacao usa padroes e valida limite/deslocamento", () => {
+  assert.deepEqual(paginacao({}), { limite: 50, deslocamento: 0 });
+  assert.deepEqual(paginacao({ limite: "100" }), { limite: 100, deslocamento: 0 });
+  assert.deepEqual(paginacao({ limite: "1", deslocamento: "20" }), {
+    limite: 1,
+    deslocamento: 20,
+  });
+  assert.deepEqual(paginacao({ limite: "" }), { limite: 50, deslocamento: 0 });
+});
+
+test("paginacao recusa valores que antes viravam NaN no SQL", () => {
+  const invalidos = [
+    { limite: "abc" },
+    { limite: "0" },
+    { limite: "101" },
+    { limite: "1.5" },
+    { limite: "1e3" },
+    { limite: "-1" },
+    { limite: ["1", "2"] },
+    { deslocamento: "-1" },
+    { deslocamento: "abc" },
+    { deslocamento: "1.5" },
+    { deslocamento: ["0"] },
+    { deslocamento: "99999999999999999999" },
+  ];
+  for (const query of invalidos) {
+    assert.ok(erroDe(() => paginacao(query)), JSON.stringify(query));
   }
 });
 

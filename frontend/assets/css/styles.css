@@ -22,6 +22,7 @@
   --radius: 6px;
   --radius-sm: 4px;
   --font: ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
   --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 
@@ -351,21 +352,7 @@ a:focus-visible {
 
 /* ---------- Autenticacao ---------- */
 
-.auth {
-  min-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(360px, 460px);
-}
 
-.auth-intro {
-  padding: 56px 64px;
-  border-right: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 56px;
-  background: var(--paper);
-}
 
 .marca {
   display: inline-flex;
@@ -386,57 +373,12 @@ a:focus-visible {
   background: var(--accent);
 }
 
-.auth-intro h1 {
-  font-size: clamp(32px, 3.4vw, 46px);
-  line-height: 1.08;
-  letter-spacing: -0.035em;
-  font-weight: 660;
-  max-width: 15ch;
-}
 
-.auth-intro .resumo {
-  margin-top: 18px;
-  color: var(--muted);
-  font-size: 16px;
-  max-width: 42ch;
-}
 
-.lista-principios {
-  list-style: none;
-  padding: 0;
-  border-top: 1px solid var(--line);
-  max-width: 430px;
-}
 
-.lista-principios li {
-  display: grid;
-  grid-template-columns: 26px 1fr;
-  gap: 12px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 14px;
-  color: var(--ink-soft);
-}
 
-.lista-principios .indice {
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--faint);
-  padding-top: 2px;
-}
 
-.auth-painel {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 32px;
-  background: var(--surface);
-}
 
-.auth-caixa {
-  width: 100%;
-  max-width: 360px;
-}
 
 .auth-caixa h2 {
   font-size: 22px;
@@ -444,12 +386,6 @@ a:focus-visible {
   font-weight: 650;
 }
 
-.auth-caixa .apoio {
-  margin-top: 6px;
-  margin-bottom: 26px;
-  color: var(--muted);
-  font-size: 14px;
-}
 
 .auth-rodape {
   margin-top: 22px;
@@ -1469,12 +1405,15 @@ input, select, textarea, button { accent-color: var(--accent); }
 /* Entrada e cadastro: painel de marca, processo real e formulário */
 .auth {
   min-height: 100dvh;
+  display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(390px, .88fr);
   background: var(--paper);
 }
 .auth-intro {
   position: relative;
   min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   justify-content: flex-start;
   gap: 0;
   padding: clamp(34px, 5vw, 76px) clamp(34px, 7vw, 112px);
@@ -1546,6 +1485,9 @@ input, select, textarea, button { accent-color: var(--accent); }
 .auth-pe { margin-top: 23px; color: #bdcec5; font-size: 12px; }
 .auth-painel {
   min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 60px clamp(32px, 6vw, 96px);
   background: var(--paper);
 }

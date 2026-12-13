@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { exigirPapel } from "../authentication/middleware.js";
-import { objeto, uuid } from "../../shared/validate.js";
+import { objeto, uuid, paginacao } from "../../shared/validate.js";
 import { obterClientePorUsuario } from "../customers/service.js";
 import {
   cancelarDoCliente,
@@ -53,10 +53,11 @@ rotasAdminAssinaturas.get("/", exigirPapel("admin"), async (req, res) => {
     "canceled",
     "expired",
   ]);
+  const { limite, deslocamento } = paginacao(req.query);
   const assinaturas = await listarAdmin({
     situacao: situacoes.has(req.query.situacao) ? req.query.situacao : null,
-    limite: Number(req.query.limite ?? 50),
-    deslocamento: Number(req.query.deslocamento ?? 0),
+    limite,
+    deslocamento,
   });
   res.json({ assinaturas });
 });
