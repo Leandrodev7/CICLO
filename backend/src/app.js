@@ -3,8 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config, validarConfiguracao } from "./config/index.js";
 import { AppError, serializarErro } from "./shared/errors.js";
-import { logger } from "./shared/logger.js";
-import { limitarRequisicoes } from "./shared/ratelimit.js";
+import { logger, rotaSeguraParaLog } from "./shared/logger.js";
+import { criarLimitador, limitarRequisicoes } from "./shared/ratelimit.js";
 import { consultar } from "./shared/db.js";
 import {
   autenticar,
@@ -57,12 +57,15 @@ export function criarApp() {
 
   app.use((req, res, next) => {
     req.inicio = process.hrtime.bigint();
+    // req.path muda ao atravessar routers montados. Captura o caminho original
+    // agora para nao registrar (nem vazar) o caminho relativo do router.
+    const rotaOriginal = rotaSeguraParaLog(req.originalUrl.split("?")[0]);
     res.set("X-Request-Id", req.get("x-request-id")?.slice(0, 80) ?? crypto.randomUUID());
     res.on("finish", () => {
       const duracaoMs = Number(process.hrtime.bigint() - req.inicio) / 1e6;
       logger.info("requisicao", {
         metodo: req.method,
-        rota: req.path,
+        rota: rotaOriginal,
         status: res.statusCode,
         duracao_ms: Math.round(duracaoMs),
         ip: req.ip,
@@ -72,9 +75,6 @@ export function criarApp() {
   });
 
   app.use(origemPermitida);
-  app.use(express.json({ limit: config.limites.corpoJson, verify: (req, _res, buffer) => {
-    req.corpoBruto = buffer;
-  } }));
 
   app.get("/api/health", async (req, res) => {
     try {
@@ -85,14 +85,23 @@ export function criarApp() {
     }
   });
 
+  // Limite generico (memoria, por IP/processo) antes de qualquer rota /api,
+  // inclusive webhooks, autenticacao e checkout. Os limites por rota abaixo
+  // sao persistidos no PostgreSQL e valem entre processos.
+  app.use("/api", limitarRequisicoes);
+
+  app.use(express.json({ limit: config.limites.corpoJson, verify: (req, _res, buffer) => {
+    req.corpoBruto = buffer;
+  } }));
+
   // Webhooks tem autenticacao propria (HMAC/token) e nao usam sessao.
-  app.use("/api/webhooks", rotasWebhooks);
+  app.use("/api/webhooks", criarLimitador("webhooks"), rotasWebhooks);
 
   // Autenticacao: sessao opcional permite login/cadastro sem cookie.
   app.use("/api/auth", autenticarOpcional, protegerCsrf, rotasAutenticacao);
   app.use("/api/checkout", rotasCheckout);
 
-  app.use("/api", limitarRequisicoes, autenticar, protegerCsrf);
+  app.use("/api", autenticar, protegerCsrf);
 
   app.use("/api/planos", rotasPlanos);
   app.use("/api/clientes", rotasClientes);

@@ -14,7 +14,7 @@ export function obterProvedor(nome = config.provedorPagamento) {
 }
 
 export function provedorAtivoEhSimulador() {
-  return config.provedorPagamento === "simulator";
+  return config.simuladorHabilitado;
 }
 
 export { PROVEDORES };

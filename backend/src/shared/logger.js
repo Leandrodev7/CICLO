@@ -1,5 +1,11 @@
 const SENSIVEIS = /senha|password|token|secret|authorization|cookie|chave/i;
 
+// Tokens de checkout trafegam no caminho (/api/checkout/<token>). Nao podem
+// aparecer em log de acesso.
+export function rotaSeguraParaLog(caminho) {
+  return String(caminho).replace(/^(\/api\/checkout\/)[^/]+/, "$1[tokem]");
+}
+
 function limpar(valor) {
   if (valor === null || typeof valor !== "object") return valor;
   if (Array.isArray(valor)) return valor.map(limpar);

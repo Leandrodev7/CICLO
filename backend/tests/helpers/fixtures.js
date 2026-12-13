@@ -82,3 +82,13 @@ export async function pagamentoDoToken(token) {
   );
   return rows[0] ?? null;
 }
+
+// O token de checkout nao e devolvido em campo proprio: ele vive na URL.
+export function tokenDoCheckout(url) {
+  if (typeof url !== "string") return null;
+  try {
+    return new URL(url, "http://127.0.0.1").searchParams.get("token");
+  } catch {
+    return null;
+  }
+}

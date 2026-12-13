@@ -72,6 +72,7 @@ async function criarRenovacao(client, pagamento, assinatura) {
     provedor: assinatura.provedor,
     idExterno: simulada?.idExterno ?? null,
     tokenCheckoutHash: simulada ? sha256(simulada.tokenCheckout) : null,
+    tokenCheckoutExpiraEm: simulada?.tokenCheckoutExpiraEm ?? null,
   });
 
   return criado;

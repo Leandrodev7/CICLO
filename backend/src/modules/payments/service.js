@@ -85,9 +85,9 @@ export async function obterPagamentoDoCliente(usuarioId, pagamentoId) {
 }
 
 export async function gerarCheckoutDoCliente(usuarioId, pagamentoId) {
-  if (config.provedorPagamento !== "simulator") {
+  if (!config.simuladorHabilitado) {
     throw erroRegra(
-      "Checkout local disponivel apenas com o simulador.",
+      "Checkout local disponivel apenas fora de producao com o simulador.",
       "simulador_desabilitado"
     );
   }
@@ -111,25 +111,33 @@ export async function gerarCheckoutDoCliente(usuarioId, pagamentoId) {
   }
 
   const token = novoTokenSimulado();
-  await consultar("UPDATE pagamentos SET token_checkout_hash = $2 WHERE id = $1", [
-    pagamento.id,
-    sha256(token),
-  ]);
+  const expiraEm = new Date(Date.now() + config.limites.tokenCheckoutMs);
+  await consultar(
+    `UPDATE pagamentos
+        SET token_checkout_hash = $2,
+            token_checkout_expira_em = $3,
+            token_checkout_usado_em = NULL
+      WHERE id = $1`,
+    [pagamento.id, sha256(token), expiraEm]
+  );
 
-  return { url: `/checkout?token=${token}`, token };
+  // O token vai embutido na URL e nao e devolvido em campo separado.
+  return { url: `/checkout?token=${token}` };
 }
 
 export async function resumoCheckout(token) {
   const { rows } = await consultar(
     `SELECT p.id, p.valor_centavos, p.situacao, p.vencimento, p.provedor,
+            p.token_checkout_usado_em, p.token_checkout_expira_em,
             a.plano_nome, a.periodicidade, c.nome_completo
      FROM pagamentos p
      JOIN assinaturas a ON a.id = p.assinatura_id
      JOIN clientes c ON c.id = p.cliente_id
-     WHERE p.token_checkout_hash = $1`,
+     WHERE p.token_checkout_hash = $1
+       AND p.token_checkout_expira_em > now()`,
     [sha256(token)]
   );
-  if (!rows[0]) throw erroNaoEncontrado("Checkout nao encontrado.");
+  if (!rows[0]) throw erroNaoEncontrado("Checkout nao encontrado ou expirado.");
   const pagamento = rows[0];
   return {
     pagamento: {
@@ -141,16 +149,24 @@ export async function resumoCheckout(token) {
       periodicidade: pagamento.periodicidade,
     },
     cliente: { nome: pagamento.nome_completo },
-    simulador: pagamento.provedor === "simulator",
+    // O resumo continua legivel apos o uso (para o frontend refletir o estado
+    // final), mas o token nao permite nova acao.
+    token_usado: Boolean(pagamento.token_checkout_usado_em),
+    simulador: config.simuladorHabilitado && pagamento.provedor === "simulator",
   };
 }
 
 export async function simularPagamento(token, resultado, { ip } = {}) {
-  if (config.provedorPagamento !== "simulator") {
-    throw erroRegra("Simulador desabilitado: o provedor ativo e outro.", "simulador_desabilitado");
+  if (!config.simuladorHabilitado) {
+    throw new AppError(
+      403,
+      "simulador_desabilitado",
+      "Simulador de pagamentos indisponivel neste ambiente."
+    );
   }
   if (resultado === "falha_comunicacao") {
-    // Reproduz falha de rede: nada e persistido, nada muda.
+    // Reproduz falha de rede: nada e persistido, nada muda e o token nao e
+    // consumido, permitindo nova tentativa.
     throw new AppError(
       502,
       "falha_comunicacao",
@@ -163,27 +179,59 @@ export async function simularPagamento(token, resultado, { ip } = {}) {
     throw new AppError(422, "resultado_invalido", "Resultado de simulacao desconhecido.");
   }
 
-  const { rows } = await consultar(
-    `SELECT id, situacao, provedor, id_externo
-     FROM pagamentos WHERE token_checkout_hash = $1`,
-    [sha256(token)]
-  );
-  const pagamento = rows[0];
-  if (!pagamento) throw erroNaoEncontrado("Checkout nao encontrado.");
-  if (pagamento.provedor !== "simulator") {
+  // Consumo atomico: o SELECT ... FOR UPDATE serializa requisicoes
+  // concorrentes. A segunda transacao enxerga token_checkout_usado_em
+  // preenchido e e rejeitada, sem enfileirar um segundo evento.
+  const consumo = await comTransacao(async (client) => {
+    const { rows } = await client.query(
+      `SELECT id, situacao, provedor, id_externo,
+              token_checkout_usado_em, token_checkout_expira_em
+         FROM pagamentos
+        WHERE token_checkout_hash = $1
+        FOR UPDATE`,
+      [sha256(token)]
+    );
+    const pagamento = rows[0];
+    if (!pagamento) return { erro: "indisponivel" };
+    if (pagamento.token_checkout_usado_em) return { erro: "indisponivel" };
+    if (
+      !pagamento.token_checkout_expira_em ||
+      new Date(pagamento.token_checkout_expira_em).getTime() <= Date.now()
+    ) {
+      return { erro: "indisponivel" };
+    }
+    if (pagamento.provedor !== "simulator") return { erro: "provedor" };
+
+    if (!["pending", "overdue", "failed"].includes(pagamento.situacao)) {
+      const permitido =
+        tipo === "payment.refunded" && pagamento.situacao === "confirmed";
+      if (!permitido) {
+        return { erro: "fluxo", situacao: pagamento.situacao };
+      }
+    }
+
+    // Uso unico: invalida o token antes de enfileirar o evento.
+    await client.query(
+      "UPDATE pagamentos SET token_checkout_usado_em = now() WHERE id = $1",
+      [pagamento.id]
+    );
+    return { pagamento };
+  });
+
+  if (consumo.erro === "provedor") {
     throw erroRegra("Pagamento nao pertence ao simulador.", "provedor_invalido");
   }
-  if (!["pending", "overdue", "failed"].includes(pagamento.situacao)) {
-    const permitido =
-      tipo === "payment.refunded" && pagamento.situacao === "confirmed";
-    if (!permitido) {
-      throw erroRegra(
-        `Pagamento nao esta em situacao compativel com esta simulacao (situacao atual: ${pagamento.situacao}).`,
-        "pagamento_fora_de_fluxo"
-      );
-    }
+  if (consumo.erro === "fluxo") {
+    throw erroRegra(
+      `Pagamento nao esta em situacao compativel com esta simulacao (situacao atual: ${consumo.situacao}).`,
+      "pagamento_fora_de_fluxo"
+    );
+  }
+  if (consumo.erro) {
+    throw erroNaoEncontrado("Checkout nao encontrado, expirado ou ja utilizado.");
   }
 
+  const pagamento = consumo.pagamento;
   const evento = simulador.montarEvento({ tipo, idExterno: pagamento.id_externo });
   const corpoBruto = JSON.stringify(evento);
   const assinatura = simulador.assinar(corpoBruto);
@@ -213,6 +261,9 @@ export async function estornarPagamento(pagamentoId, contexto) {
   }
 
   if (pagamento.provedor === "simulator") {
+    if (!config.simuladorHabilitado) {
+      throw erroRegra("Simulador desabilitado neste ambiente.", "simulador_desabilitado");
+    }
     const evento = simulador.montarEvento({
       tipo: "payment.refunded",
       idExterno: pagamento.id_externo,

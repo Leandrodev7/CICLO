@@ -7,6 +7,7 @@ import {
   criarClienteDireto,
   criarPlanoDireto,
   pagamentoDoToken,
+  tokenDoCheckout,
 } from "../helpers/fixtures.js";
 import { loginCliente } from "../helpers/sessao.js";
 import { processarEventos } from "../../src/modules/webhooks/service.js";
@@ -68,9 +69,10 @@ test("contratacao cria assinatura pending_checkout e cobranca propria", async ()
   assert.equal(resposta.status, 201);
   assert.equal(resposta.corpo.assinatura.situacao, "pending_checkout");
   assert.equal(resposta.corpo.assinatura.preco_centavos, 9900);
-  assert.ok(resposta.corpo.checkout?.token);
+  const token = tokenDoCheckout(resposta.corpo.checkout?.url);
+  assert.ok(token);
 
-  const pagamento = await pagamentoDoToken(resposta.corpo.checkout.token);
+  const pagamento = await pagamentoDoToken(token);
   assert.ok(pagamento);
   assert.equal(pagamento.situacao, "pending");
   assert.equal(pagamento.valor_centavos, 9900);
@@ -111,7 +113,9 @@ test("cancelar checkout pendente encerra imediatamente e cancela cobranca", asyn
   assert.equal(cancelamento.corpo.assinatura.situacao, "canceled");
   assert.ok(cancelamento.corpo.assinatura.encerrada_em);
 
-  const pagamento = await pagamentoDoToken(contrato.corpo.checkout.token);
+  const pagamento = await pagamentoDoToken(
+    tokenDoCheckout(contrato.corpo.checkout?.url)
+  );
   const { rows } = await consultar("SELECT situacao FROM pagamentos WHERE id = $1", [
     pagamento.id,
   ]);
@@ -123,7 +127,7 @@ test("pagamento confirmado ativa assinatura e agenda cancelamento futuro", async
   await clienteComSessao("ativa@ciclo.local");
   const contrato = await http.post("/api/assinaturas", { plano_id: plano.id });
 
-  await aprovarCheckout(contrato.corpo.checkout.token);
+  await aprovarCheckout(tokenDoCheckout(contrato.corpo.checkout?.url));
 
   const atual = await http.get("/api/assinaturas/atual");
   assert.equal(atual.status, 200);

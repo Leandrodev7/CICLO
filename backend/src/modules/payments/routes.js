@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { exigirPapel } from "../authentication/middleware.js";
+import { config } from "../../config/index.js";
+import { criarLimitador } from "../../shared/ratelimit.js";
 import { objeto, texto, uuid } from "../../shared/validate.js";
 import { obterClientePorUsuario } from "../customers/service.js";
 import {
@@ -39,12 +41,25 @@ rotasPagamentos.post("/:id/checkout", exigirPapel("cliente"), async (req, res) =
 
 export const rotasCheckout = Router();
 
-rotasCheckout.get("/:token", async (req, res) => {
+const limitarCheckout = criarLimitador("checkout");
+
+// Defesa em profundidade: mesmo que a aplicacao chegue a producao com o
+// simulador configurado, a rota publica de simulacao responde 404.
+function exigirSimuladorPublico(req, res, next) {
+  if (!config.simuladorHabilitado) {
+    return res.status(404).json({
+      erro: { codigo: "simulador_desabilitado", mensagem: "Recurso indisponivel." },
+    });
+  }
+  return next();
+}
+
+rotasCheckout.get("/:token", limitarCheckout, async (req, res) => {
   const resumo = await resumoCheckout(texto(req.params.token, "token", { min: 20, max: 100 }));
   res.json(resumo);
 });
 
-rotasCheckout.post("/:token/simular", async (req, res) => {
+rotasCheckout.post("/:token/simular", limitarCheckout, exigirSimuladorPublico, async (req, res) => {
   const corpo = objeto(req.body);
   const resultado = texto(corpo.resultado, "resultado", { max: 30 });
   const retorno = await simularPagamento(

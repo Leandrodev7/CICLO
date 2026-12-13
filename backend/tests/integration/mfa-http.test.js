@@ -73,7 +73,11 @@ test("sessao invalida retorna 403 sessao_invalida e nao consome tentativa", asyn
   assert.equal(resposta.status, 403);
   assert.equal(resposta.corpo.erro.codigo, "sessao_invalida");
 
-  const limites = await consultar("SELECT count(*)::int AS total FROM limites_tentativas");
+  // Ignora os contadores genericos de rota ("rota:*"), que sao independentes
+  // das tentativas de MFA.
+  const limites = await consultar(
+    "SELECT count(*)::int AS total FROM limites_tentativas WHERE chave LIKE 'mfa:%'"
+  );
   assert.equal(limites.rows[0].total, 0);
 });
 
@@ -193,6 +197,8 @@ test("rollback real no PostgreSQL: falha na auditoria de sucesso desfaz passo, s
   assert.equal(estado.rows[0].mfa_ultimo_passo, null);
   assert.equal(estado.rows[0].mfa_verificado, false);
 
-  const limites = await consultar("SELECT chave, contador FROM limites_tentativas ORDER BY chave");
+  const limites = await consultar(
+    "SELECT chave, contador FROM limites_tentativas WHERE chave LIKE 'mfa:%' ORDER BY chave"
+  );
   assert.deepEqual(limites.rows, []);
 });

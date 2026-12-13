@@ -138,7 +138,12 @@ function renderizar(dados) {
   );
   adicionarLinhaStatus(dados.pagamento.situacao);
 
-  renderizarSimulador(dados.simulador, dados.pagamento.situacao);
+  // Token de uso unico: depois de consumido, o simulador nao oferece novas
+  // acoes; o cliente volta a area da conta para gerar outro checkout.
+  renderizarSimulador(
+    Boolean(dados.simulador) && !dados.token_usado,
+    dados.pagamento.situacao
+  );
 }
 
 async function carregar() {

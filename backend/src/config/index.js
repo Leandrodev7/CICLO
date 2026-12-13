@@ -94,6 +94,8 @@ const appUrl = texto("APP_URL", "http://localhost:3000").replace(/\/+$/, "");
 
 const trustProxy = normalizarTrustProxy(texto("TRUST_PROXY"));
 
+const provedorPagamento = texto("PAYMENT_PROVIDER", "simulator");
+
 export const config = Object.freeze({
   ambiente,
   producao: ambiente === "production",
@@ -103,7 +105,10 @@ export const config = Object.freeze({
   databaseUrl: texto("DATABASE_URL"),
   sessionSecret: segredoObrigatorio("SESSION_SECRET"),
   webhookSecret: segredoObrigatorio("WEBHOOK_SECRET"),
-  provedorPagamento: texto("PAYMENT_PROVIDER", "simulator"),
+  provedorPagamento,
+  // O simulador simula confirmacoes e estornos sem dinheiro real. Ele so pode
+  // existir fora de producao; em producao a aplicacao recusa iniciar.
+  simuladorHabilitado: ambiente !== "production" && provedorPagamento === "simulator",
   trustProxy,
   asaas: Object.freeze({
     baseUrl: texto("ASAAS_BASE_URL", "https://api-sandbox.asaas.com/v3"),
@@ -125,6 +130,8 @@ export const config = Object.freeze({
     janelaMfaMs: inteiroPositivo("MFA_JANELA_MS", 15 * 60 * 1000),
     bloqueioMfaMs: inteiroPositivo("MFA_BLOQUEIO_MS", 15 * 60 * 1000),
     requisicoesPorMinuto: 240,
+    // Validade do link de checkout. Passado o prazo, o token deixa de ser aceito.
+    tokenCheckoutMs: inteiroPositivo("TOKEN_CHECKOUT_TTL_MS", 30 * 60 * 1000),
     jobIntervaloMs: inteiro("JOB_INTERVAL_MS", 2000),
     eventoMaxTentativas: 8,
   }),
@@ -133,6 +140,12 @@ export const config = Object.freeze({
 export function validarConfiguracao() {
   if (!config.databaseUrl) {
     throw new Error("DATABASE_URL nao configurada. Veja backend/.env.example.");
+  }
+  if (config.producao && config.provedorPagamento === "simulator") {
+    throw new Error(
+      "O simulador de pagamentos nao pode ser habilitado em producao. " +
+        "Configure um provedor real e desative PAYMENT_PROVIDER=simulator."
+    );
   }
   if (config.provedorPagamento !== "simulator") {
     throw new Error(

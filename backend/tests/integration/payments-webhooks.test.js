@@ -8,6 +8,7 @@ import {
   criarClienteDireto,
   criarPlanoDireto,
   pagamentoDoToken,
+  tokenDoCheckout,
 } from "../helpers/fixtures.js";
 import { loginAdmin, loginCliente } from "../helpers/sessao.js";
 import { eventoAssinado, enviarWebhook } from "../helpers/webhook.js";
@@ -40,9 +41,11 @@ async function criarContrato({ email = "pagador@ciclo.local", preco = 4900 } = {
   await loginCliente(http, cliente);
   const contrato = await http.post("/api/assinaturas", { plano_id: plano.id });
   assert.equal(contrato.status, 201);
-  const pagamento = await pagamentoDoToken(contrato.corpo.checkout.token);
+  const token = tokenDoCheckout(contrato.corpo.checkout?.url);
+  assert.ok(token);
+  const pagamento = await pagamentoDoToken(token);
   assert.ok(pagamento);
-  return { cliente, plano, contrato: contrato.corpo, pagamento };
+  return { cliente, plano, contrato: contrato.corpo, pagamento, token };
 }
 
 async function eventoPorId(idEvento) {
@@ -54,13 +57,13 @@ async function eventoPorId(idEvento) {
 }
 
 test("checkout nao confirma pagamento antes do evento ser processado", async () => {
-  const { contrato, pagamento } = await criarContrato();
+  const { token, pagamento } = await criarContrato();
 
-  const resumo = await http.get(`/api/checkout/${contrato.checkout.token}`);
+  const resumo = await http.get(`/api/checkout/${token}`);
   assert.equal(resumo.status, 200);
   assert.equal(resumo.corpo.pagamento.situacao, "pending");
 
-  const simulacao = await http.post(`/api/checkout/${contrato.checkout.token}/simular`, {
+  const simulacao = await http.post(`/api/checkout/${token}/simular`, {
     resultado: "aprovado",
   });
   assert.equal(simulacao.status, 202);
@@ -324,8 +327,8 @@ test("evento travado em processing e recuperado apos reinicio", async () => {
 });
 
 test("estorno por admin cancela assinatura e cobrancas futuras", async () => {
-  const { contrato, pagamento } = await criarContrato();
-  await http.post(`/api/checkout/${contrato.checkout.token}/simular`, {
+  const { contrato, pagamento, token } = await criarContrato();
+  await http.post(`/api/checkout/${token}/simular`, {
     resultado: "aprovado",
   });
   await processarEventos({ limite: 10 });
@@ -371,10 +374,10 @@ test("cliente gera novo checkout para cobranca em aberto", async () => {
   const gerado = await http.post(`/api/pagamentos/${pagamento.id}/checkout`);
   assert.equal(gerado.status, 201);
   assert.ok(gerado.corpo.checkout.url.startsWith("/checkout?token="));
+  const tokenGerado = tokenDoCheckout(gerado.corpo.checkout.url);
+  assert.ok(tokenGerado);
 
-  const resumo = await http.get(
-    `/api/checkout/${gerado.corpo.checkout.token}`
-  );
+  const resumo = await http.get(`/api/checkout/${tokenGerado}`);
   assert.equal(resumo.status, 200);
   assert.equal(resumo.corpo.pagamento.situacao, "pending");
 
@@ -385,28 +388,28 @@ test("cliente gera novo checkout para cobranca em aberto", async () => {
   void contrato;
 });
 
-test("simulador permite estorno pelo proprio checkout", async () => {
-  const { contrato, pagamento } = await criarContrato();
-  await http.post(`/api/checkout/${contrato.checkout.token}/simular`, {
+test("token consumido nao permite novo estorno pelo checkout", async () => {
+  const { contrato, pagamento, token } = await criarContrato();
+  await http.post(`/api/checkout/${token}/simular`, {
     resultado: "aprovado",
   });
   await processarEventos({ limite: 10 });
 
-  const estorno = await http.post(`/api/checkout/${contrato.checkout.token}/simular`, {
+  const estorno = await http.post(`/api/checkout/${token}/simular`, {
     resultado: "estornado",
   });
-  assert.equal(estorno.status, 202);
+  assert.equal(estorno.status, 404);
   await processarEventos({ limite: 10 });
 
   const atual = await consultar("SELECT situacao FROM pagamentos WHERE id = $1", [
     pagamento.id,
   ]);
-  assert.equal(atual.rows[0].situacao, "refunded");
+  assert.equal(atual.rows[0].situacao, "confirmed");
 
   const assinatura = await consultar("SELECT situacao FROM assinaturas WHERE id = $1", [
     contrato.assinatura.id,
   ]);
-  assert.equal(assinatura.rows[0].situacao, "canceled");
+  assert.equal(assinatura.rows[0].situacao, "active");
 });
 
 test("cliente nao acessa pagamento de outro cliente (IDOR)", async () => {

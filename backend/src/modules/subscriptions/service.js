@@ -66,6 +66,7 @@ export async function contratar(usuarioId, planoId, contexto) {
         provedor: "simulator",
         idExterno: simulada?.idExterno ?? null,
         tokenCheckoutHash: simulada ? sha256(simulada.tokenCheckout) : null,
+        tokenCheckoutExpiraEm: simulada?.tokenCheckoutExpiraEm ?? null,
       });
 
       await auditar(client, {
@@ -89,9 +90,9 @@ export async function contratar(usuarioId, planoId, contexto) {
 
     return {
       ...resultado,
-      checkout: simulada
-        ? { url: `/checkout?token=${simulada.tokenCheckout}`, token: simulada.tokenCheckout }
-        : null,
+      // O token vai embutido na URL de checkout e nao e devolvido em campo
+      // separado, para reduzir a superficie de exposicao.
+      checkout: simulada ? { url: `/checkout?token=${simulada.tokenCheckout}` } : null,
     };
   } catch (erro) {
     if (erro.code === "23505") {

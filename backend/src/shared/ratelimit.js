@@ -77,6 +77,59 @@ export async function limparFalhasLogin(email, ip) {
   await limparFalhas(chaves.ip);
 }
 
+// Limites genericos por rota, persistidos no PostgreSQL (mesma tabela dos
+// limites de login). `limite` e a contagem que dispara o bloqueio.
+export const LIMITES_ROTAS = Object.freeze({
+  cadastro: Object.freeze({ limite: 10, janelaMs: 15 * 60 * 1000, bloqueioMs: 15 * 60 * 1000 }),
+  login: Object.freeze({ limite: 20, janelaMs: 15 * 60 * 1000, bloqueioMs: 15 * 60 * 1000 }),
+  senha: Object.freeze({ limite: 10, janelaMs: 15 * 60 * 1000, bloqueioMs: 15 * 60 * 1000 }),
+  verificacaoEmail: Object.freeze({
+    limite: 20,
+    janelaMs: 15 * 60 * 1000,
+    bloqueioMs: 15 * 60 * 1000,
+  }),
+  checkout: Object.freeze({ limite: 30, janelaMs: 60 * 1000, bloqueioMs: 60 * 1000 }),
+  webhooks: Object.freeze({ limite: 60, janelaMs: 60 * 1000, bloqueioMs: 60 * 1000 }),
+});
+
+// Consome uma unidade da janela. Devolve { permitido, restante }.
+export async function consumirLimite(chave, { limite, janelaMs, bloqueioMs }) {
+  const bloqueio = await verificarBloqueio(chave);
+  if (bloqueio > 0) return { permitido: false, restante: bloqueio };
+
+  const linha = await registrarFalha(chave, { limite, janelaMs, bloqueioMs });
+  if (linha?.bloqueado_ate) {
+    const restante = new Date(linha.bloqueado_ate).getTime() - Date.now();
+    return { permitido: false, restante: Math.max(restante, 0) };
+  }
+  return { permitido: true, restante: 0 };
+}
+
+// Middleware de limite por IP. Cada rota tem sua propria chave, de modo que
+// um limite estourado em uma rota nao bloqueia as demais.
+export function criarLimitador(nome, opcoes = LIMITES_ROTAS[nome]) {
+  if (!opcoes) throw new Error(`Limitador de rota desconhecido: ${nome}`);
+
+  return async function limitador(req, res, next) {
+    try {
+      const chave = `rota:${nome}:${req.ip ?? "desconhecido"}`;
+      const estado = await consumirLimite(chave, opcoes);
+      if (!estado.permitido) {
+        res.set("Retry-After", String(Math.max(1, Math.ceil(estado.restante / 1000))));
+        return res.status(429).json({
+          erro: {
+            codigo: "limite_requisicoes",
+            mensagem: "Muitas requisicoes. Tente novamente em instantes.",
+          },
+        });
+      }
+      return next();
+    } catch (erro) {
+      return next(erro);
+    }
+  };
+}
+
 // Limitador generico em memoria, por processo. Serve como primeira barreira;
 // os limites de login sao persistidos no PostgreSQL e valem entre processos.
 const janelas = new Map();

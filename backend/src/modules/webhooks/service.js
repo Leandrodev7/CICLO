@@ -16,6 +16,11 @@ const TIPOS_VALIDOS = new Set([
 ]);
 
 export async function receberEvento({ provedor, corpoBruto, cabecalhos, ip }) {
+  // Defesa em profundidade: eventos do simulador nunca podem alterar
+  // assinaturas fora dos ambientes em que o simulador esta habilitado.
+  if (provedor === "simulator" && !config.simuladorHabilitado) {
+    throw new AppError(404, "simulador_desabilitado", "Provedor indisponivel.");
+  }
   if (!corpoBruto || corpoBruto.length === 0) {
     throw new AppError(400, "corpo_ausente", "Corpo do evento ausente.");
   }

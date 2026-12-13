@@ -36,7 +36,11 @@ test("sucesso no MFA limpa contador do usuario e preserva historico de falhas do
   const ok = await http.post("/api/auth/mfa", { codigo: totp(admin.segredo) });
   assert.equal(ok.status, 200);
 
-  const limites = await consultar("SELECT chave, contador FROM limites_tentativas ORDER BY chave");
+  // A tabela tambem guarda os contadores genericos de rota (chave "rota:*").
+  // Este teste verifica apenas os contadores de MFA.
+  const limites = await consultar(
+    "SELECT chave, contador FROM limites_tentativas WHERE chave LIKE 'mfa:%' ORDER BY chave"
+  );
   assert.equal(limites.rows.length, 1);
   assert.match(limites.rows[0].chave, /^mfa:ip:/);
   assert.equal(limites.rows[0].contador, 2);

@@ -8,6 +8,7 @@ import {
   erroValidacao,
 } from "../../shared/errors.js";
 import {
+  criarLimitador,
   podeTentarLogin,
   registrarFalhaLogin,
   limparFalhasLogin,
@@ -30,6 +31,11 @@ import { COOKIE_CSRF, COOKIE_SESSAO, definirCookie, limparCookie } from "../../s
 import { booleano, email, objeto, senha, texto } from "../../shared/validate.js";
 
 export const rotasAutenticacao = Router();
+
+const limitarCadastro = criarLimitador("cadastro");
+const limitarLoginPorIp = criarLimitador("login");
+const limitarSenha = criarLimitador("senha");
+const limitarVerificacaoEmail = criarLimitador("verificacaoEmail");
 
 function aplicarCookies(res, sessao) {
   definirCookie(res, COOKIE_SESSAO, sessao.token, { maxAge: 8 * 60 * 60 * 1000 });
@@ -69,7 +75,7 @@ async function auditarFalhaMfa(req, acao, metadados = {}) {
   }
 }
 
-rotasAutenticacao.post("/registrar", async (req, res) => {
+rotasAutenticacao.post("/registrar", limitarCadastro, async (req, res) => {
   const corpo = objeto(req.body);
   const dados = {
     email: email(corpo.email),
@@ -91,7 +97,7 @@ rotasAutenticacao.post("/registrar", async (req, res) => {
   });
 });
 
-rotasAutenticacao.post("/login", async (req, res) => {
+rotasAutenticacao.post("/login", limitarLoginPorIp, async (req, res) => {
   const corpo = objeto(req.body);
   const dadosEmail = email(corpo.email);
   const senhaInformada = typeof corpo.senha === "string" ? corpo.senha : "";
@@ -180,14 +186,14 @@ rotasAutenticacao.get("/me", async (req, res) => {
   res.json(perfil);
 });
 
-rotasAutenticacao.post("/email/verificar", async (req, res) => {
+rotasAutenticacao.post("/email/verificar", limitarVerificacaoEmail, async (req, res) => {
   const corpo = objeto(req.body);
   const token = texto(corpo.token, "token", { min: 20, max: 200 });
   await verificarEmail(token, { ip: req.ip });
   res.json({ ok: true });
 });
 
-rotasAutenticacao.post("/senha/solicitar", async (req, res) => {
+rotasAutenticacao.post("/senha/solicitar", limitarSenha, async (req, res) => {
   const corpo = objeto(req.body);
   const dadosEmail = email(corpo.email);
   await solicitarRedefinicao(dadosEmail, { ip: req.ip });
@@ -197,7 +203,7 @@ rotasAutenticacao.post("/senha/solicitar", async (req, res) => {
   });
 });
 
-rotasAutenticacao.post("/senha/redefinir", async (req, res) => {
+rotasAutenticacao.post("/senha/redefinir", limitarSenha, async (req, res) => {
   const corpo = objeto(req.body);
   const token = texto(corpo.token, "token", { min: 20, max: 200 });
   const novaSenha = senha(corpo.senha);
@@ -207,7 +213,7 @@ rotasAutenticacao.post("/senha/redefinir", async (req, res) => {
 
 // Apenas desenvolvimento/teste: reenvio simulado, sem expor tokens por HTTP.
 if (!config.producao) {
-  rotasAutenticacao.post("/dev/reenviar-verificacao", async (req, res) => {
+  rotasAutenticacao.post("/dev/reenviar-verificacao", limitarVerificacaoEmail, async (req, res) => {
     const corpo = objeto(req.body);
     const destino = email(corpo.email);
     await enviarEmail({
