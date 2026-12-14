@@ -14,6 +14,13 @@ import {
   rotuloSituacao,
   tomSituacao,
 } from "./api.js";
+import {
+  consultaFinanceira,
+  descreverPeriodoFinanceiro,
+  estadoInicialFinanceiro,
+  formatarValorEixo,
+  rotuloMesFinanceiro,
+} from "./financeiro.js";
 
 const usuarioEmail = document.getElementById("usuario-email");
 const botaoSair = document.getElementById("botao-sair");
@@ -39,6 +46,20 @@ const tabelaEventos = document.getElementById("tabela-eventos");
 const atualizarAuditoria = document.getElementById("atualizar-auditoria");
 const tabelaAuditoria = document.getElementById("tabela-auditoria");
 
+const financeiroTipo = document.getElementById("financeiro-tipo");
+const financeiroMes = document.getElementById("financeiro-mes");
+const financeiroTrimestre = document.getElementById("financeiro-trimestre");
+const financeiroAnoTrimestre = document.getElementById("financeiro-ano-trimestre");
+const financeiroAno = document.getElementById("financeiro-ano");
+const financeiroInicio = document.getElementById("financeiro-inicio");
+const financeiroFim = document.getElementById("financeiro-fim");
+const financeiroAplicar = document.getElementById("financeiro-aplicar");
+const financeiroPeriodo = document.getElementById("financeiro-periodo");
+const financeiroMetricas = document.getElementById("financeiro-metricas");
+const financeiroGrafico = document.getElementById("financeiro-grafico");
+const financeiroVazio = document.getElementById("financeiro-vazio");
+const financeiroTabela = document.getElementById("financeiro-tabela");
+
 const dialogo = document.getElementById("dialogo-plano");
 const formPlano = document.getElementById("form-plano");
 const avisoPlano = document.getElementById("aviso-plano");
@@ -58,6 +79,11 @@ const SECOES = {
     titulo: "Indicadores",
     descricao: "Visão operacional de clientes, assinaturas e cobranças.",
     carregar: carregarIndicadores,
+  },
+  financeiro: {
+    titulo: "Financeiro",
+    descricao: "Receita recebida, valores em aberto e evolução mensal.",
+    carregar: carregarFinanceiro,
   },
   planos: {
     titulo: "Planos",
@@ -93,6 +119,7 @@ const SECOES = {
 
 let perfil = null;
 let planosPorId = new Map();
+let ultimaSerieFinanceira = [];
 
 function htmlStatus(situacao) {
   return `<span class="status" data-tone="${esc(tomSituacao(situacao))}">${esc(
@@ -158,6 +185,255 @@ async function carregarIndicadores() {
     metrica("Receita no mês", formatarMoeda(dados.receita_mes_centavos), "Pagamentos confirmados no mês"),
   ].join("");
 }
+
+function atualizarCamposFinanceiro() {
+  const tipo = financeiroTipo.value;
+  for (const campo of document.querySelectorAll("[data-campo-financeiro]")) {
+    campo.classList.toggle("oculto", campo.dataset.campoFinanceiro !== tipo);
+  }
+}
+
+function lerEstadoFinanceiro() {
+  const tipo = financeiroTipo.value;
+  return {
+    tipo,
+    mes: financeiroMes.value,
+    trimestre: financeiroTrimestre.value,
+    ano: tipo === "trimestre" ? financeiroAnoTrimestre.value : financeiroAno.value,
+    inicio: financeiroInicio.value,
+    fim: financeiroFim.value,
+  };
+}
+
+function validarEstadoFinanceiro(estado) {
+  if (estado.tipo === "mes" && !/^\d{4}-\d{2}$/.test(estado.mes)) {
+    return "Informe o mês.";
+  }
+  if (estado.tipo === "trimestre" || estado.tipo === "ano") {
+    if (!/^\d{4}$/.test(estado.ano) || Number(estado.ano) < 2000 || Number(estado.ano) > 2100) {
+      return "Informe um ano entre 2000 e 2100.";
+    }
+  }
+  if (estado.tipo === "personalizado") {
+    if (!estado.inicio || !estado.fim) return "Informe a data inicial e a final.";
+    if (estado.inicio > estado.fim) return "A data final deve ser posterior à inicial.";
+  }
+  return null;
+}
+
+// Escala do eixo com passo "redondo". Usada apenas para desenho: os valores
+// financeiros exibidos vem sempre dos totais inteiros em centavos.
+function passoDoEixoFinanceiro(maximoCentavos) {
+  if (!(maximoCentavos >= 400)) return 100;
+  const potencia = 10 ** Math.floor(Math.log10(maximoCentavos / 4));
+  for (const fator of [1, 2, 5, 10]) {
+    const passo = fator * potencia;
+    if (passo * 4 >= maximoCentavos) return passo;
+  }
+  return potencia * 10;
+}
+
+function desenharGraficoFinanceiro(serie) {
+  if (!Array.isArray(serie) || serie.length === 0) {
+    financeiroGrafico.replaceChildren();
+    return;
+  }
+
+  const margem = { topo: 18, direita: 20, baixo: 42, esquerda: 86 };
+  const altura = 300;
+  const meses = serie.length;
+  // Largura acompanha o painel; meses suficientes para caber com folga é que
+  // provocam rolagem horizontal (e não um canvas fixo maior que a tela).
+  const disponivel = Math.max(320, financeiroGrafico.clientWidth || 760);
+  const largura = Math.max(
+    disponivel,
+    margem.esquerda + margem.direita + meses * 56
+  );
+  const larguraArea = largura - margem.esquerda - margem.direita;
+  const alturaArea = altura - margem.topo - margem.baixo;
+  const maximo = Math.max(
+    1,
+    ...serie.map((mes) => Math.max(mes.recebido_centavos, mes.previsto_centavos))
+  );
+  const passo = passoDoEixoFinanceiro(maximo);
+  const topo = passo * 4;
+  const base = margem.topo + alturaArea;
+  const escala = (valor) => (valor / topo) * alturaArea;
+  const posicao = (valor) => Math.round((base - escala(valor)) * 10) / 10;
+  const slot = larguraArea / meses;
+  const larguraBarra = Math.min(22, slot * 0.3);
+
+  const linhas = [];
+  for (let indice = 0; indice <= 4; indice += 1) {
+    const valor = passo * indice;
+    const y = posicao(valor);
+    linhas.push(
+      `<line class="grafico-grade" x1="${margem.esquerda}" y1="${y}" x2="${
+        largura - margem.direita
+      }" y2="${y}" />`
+    );
+    linhas.push(
+      `<text class="grafico-rotulo" x="${margem.esquerda - 10}" y="${
+        y + 4
+      }" text-anchor="end">${esc(formatarValorEixo(valor))}</text>`
+    );
+  }
+
+  const barras = serie.map((mes, indice) => {
+    const centro = margem.esquerda + slot * (indice + 0.5);
+    const xRecebida = centro - larguraBarra - 1;
+    const xPrevista = centro + 1;
+    const alturaRecebida = escala(mes.recebido_centavos);
+    const alturaPrevista = escala(mes.previsto_centavos);
+    const rotulo = rotuloMesFinanceiro(mes.mes);
+    const dica = `${rotulo}: recebida ${formatarMoeda(
+      mes.recebido_centavos
+    )}; prevista ${formatarMoeda(mes.previsto_centavos)}`;
+
+    return `
+      <g>
+        <rect class="barra-recebida" x="${xRecebida}" y="${posicao(
+      mes.recebido_centavos
+    )}" width="${larguraBarra}" height="${Math.max(
+      0,
+      Math.round(alturaRecebida * 10) / 10
+    )}" rx="1"><title>${esc(dica)}</title></rect>
+        <rect class="barra-prevista" x="${xPrevista}" y="${posicao(
+      mes.previsto_centavos
+    )}" width="${larguraBarra}" height="${Math.max(
+      0,
+      Math.round(alturaPrevista * 10) / 10
+    )}" rx="1"><title>${esc(dica)}</title></rect>
+        <text class="grafico-mes" x="${centro}" y="${
+      base + 22
+    }" text-anchor="middle">${esc(rotulo)}</text>
+      </g>`;
+  });
+
+  financeiroGrafico.innerHTML = `
+    <svg class="grafico" viewBox="0 0 ${largura} ${altura}" width="${largura}" height="${altura}" aria-hidden="true" focusable="false">
+      ${linhas.join("")}
+      ${barras.join("")}
+    </svg>`;
+}
+
+function renderizarFinanceiro(dados) {
+  const indicadores = dados.indicadores;
+  const previstoTotal =
+    indicadores.valores_a_receber_centavos + indicadores.pagamentos_atrasados_centavos;
+
+  financeiroMetricas.innerHTML = [
+    metrica(
+      "Receita recebida",
+      formatarMoeda(indicadores.receita_recebida_centavos),
+      "Pagamentos confirmados no período"
+    ),
+    metrica(
+      "Valores a receber",
+      formatarMoeda(indicadores.valores_a_receber_centavos),
+      "Cobranças em aberto ainda não vencidas"
+    ),
+    metrica(
+      "Atrasados no período",
+      formatarMoeda(indicadores.pagamentos_atrasados_centavos),
+      "Cobranças vencidas e não pagas"
+    ),
+    metrica(
+      "Assinaturas ativas",
+      String(indicadores.assinaturas_ativas),
+      "Vigentes no período, incluindo cancelamento agendado"
+    ),
+  ].join("");
+
+  const descricao = descreverPeriodoFinanceiro(dados.periodo);
+  financeiroPeriodo.textContent = `${descricao} · ${
+    dados.periodo.meses === 1 ? "1 mês" : `${dados.periodo.meses} meses`
+  }`;
+
+  desenharGraficoFinanceiro(dados.serie);
+  ultimaSerieFinanceira = dados.serie;
+  financeiroGrafico.setAttribute(
+    "aria-label",
+    `Gráfico de receita mensal de ${descricao}. Recebida: ${formatarMoeda(
+      indicadores.receita_recebida_centavos
+    )}. Prevista: ${formatarMoeda(previstoTotal)}.`
+  );
+
+  financeiroTabela.innerHTML = dados.serie
+    .map(
+      (mes) => `
+      <tr>
+        <td>${esc(rotuloMesFinanceiro(mes.mes))}</td>
+        <td class="numero">${formatarMoeda(mes.recebido_centavos)}</td>
+        <td class="numero">${formatarMoeda(mes.previsto_centavos)}</td>
+      </tr>`
+    )
+    .join("");
+
+  const semMovimento =
+    indicadores.receita_recebida_centavos === 0 &&
+    indicadores.valores_a_receber_centavos === 0 &&
+    indicadores.pagamentos_atrasados_centavos === 0;
+  financeiroVazio.classList.toggle("oculto", !semMovimento);
+}
+
+async function carregarFinanceiro() {
+  const estado = lerEstadoFinanceiro();
+  const problema = validarEstadoFinanceiro(estado);
+  if (problema) {
+    mostrarAviso(avisoGlobal, problema, "erro");
+    return;
+  }
+
+  esconderAviso(avisoGlobal);
+  financeiroPeriodo.textContent = "Carregando…";
+  const dados = await api(consultaFinanceira(estado));
+  renderizarFinanceiro(dados);
+}
+
+const estadoFinanceiroInicial = estadoInicialFinanceiro();
+financeiroMes.value = estadoFinanceiroInicial.mes;
+financeiroTrimestre.value = estadoFinanceiroInicial.trimestre;
+financeiroAnoTrimestre.value = estadoFinanceiroInicial.ano;
+financeiroAno.value = estadoFinanceiroInicial.ano;
+financeiroInicio.value = estadoFinanceiroInicial.inicio;
+financeiroFim.value = estadoFinanceiroInicial.fim;
+atualizarCamposFinanceiro();
+
+financeiroTipo.addEventListener("change", atualizarCamposFinanceiro);
+
+financeiroAplicar.addEventListener("click", async () => {
+  ocuparBotao(financeiroAplicar, true, "Aplicando…");
+  try {
+    await carregarFinanceiro();
+  } catch (erro) {
+    tratarErro(erro);
+  } finally {
+    ocuparBotao(financeiroAplicar, false);
+  }
+});
+
+// Enter no último campo aplica o filtro, como em um formulário.
+for (const campo of [
+  financeiroMes,
+  financeiroAnoTrimestre,
+  financeiroAno,
+  financeiroInicio,
+  financeiroFim,
+]) {
+  campo.addEventListener("keydown", (evento) => {
+    if (evento.key !== "Enter") return;
+    evento.preventDefault();
+    financeiroAplicar.click();
+  });
+}
+
+window.addEventListener("resize", () => {
+  if (ultimaSerieFinanceira.length > 0) {
+    desenharGraficoFinanceiro(ultimaSerieFinanceira);
+  }
+});
+
 
 async function carregarPlanos() {
   tabelaPlanos.innerHTML = `<tr><td colspan="6" class="vazio">Carregando…</td></tr>`;

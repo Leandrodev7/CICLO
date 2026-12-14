@@ -1,8 +1,8 @@
 # Relatório de Correções — Auditoria Técnica do CICLO
 
 - **Data:** 11/12/2026
-- **Projeto:** `C:\Users\Lenovo Inc\Documents\CICLO`
-- **Backend:** `C:\Users\Lenovo Inc\Documents\CICLO\backend`
+- **Projeto:** raiz do repositório CICLO
+- **Backend:** `backend/` (relativo à raiz do repositório)
 - **Base:** `docs/RELATORIO-AUDITORIA-TECNICA-FINAL.md` (parecer anterior: APROVADO COM RESSALVAS — 0 críticos, 0 altos, 2 médios, 6 baixos)
 - **Custo:** R$ 0,00 (nenhuma dependência nova, nenhum serviço pago)
 
@@ -57,7 +57,7 @@ O script foi reescrito com alvo fixo:
 - `processoExiste()` + `processoEhPostgres()` confirmam que o PID é realmente um processo PostgreSQL (via `tasklist` no Windows, `ps` fora dele).
 - `verificarInstancia()` confirma diretório, porta `5433` e resposta de `pg_isready` **antes** de agir — inclusive antes de `pg_ctl stop`.
 - `start`, `stop` e `status` preservados via `db:test:start|stop|status`.
-- `spawnSync` com array de argumentos (sem shell), tratando caminhos com espaços (`Program Files`, `Lenovo Inc`).
+- `spawnSync` com array de argumentos (sem shell), tratando caminhos com espaços (`Program Files`, conta de usuário).
 
 ### Testes específicos
 
@@ -160,7 +160,7 @@ Com `PGDATA_TEST=C:\outro\cluster` e `PGPORT_TEST=5432` no ambiente:
 ```
 HOST = 127.0.0.1
 PORTA = 5433
-dataDir = C:\Users\Lenovo Inc\Documents\CICLO\.pgdata
+dataDir = C:\Users\<usuario>\Documents\CICLO\.pgdata
 BLOQUEADO  fora do projeto
 BLOQUEADO  backend (dentro do projeto, mas não é .pgdata)
 ```
@@ -169,7 +169,7 @@ BLOQUEADO  backend (dentro do projeto, mas não é .pgdata)
 
 ```
 npm run db:test:status
-Cluster de teste ativo: PID 14364 em 127.0.0.1:5433 (C:\Users\Lenovo Inc\Documents\CICLO\.pgdata).
+Cluster de teste ativo: PID 14364 em 127.0.0.1:5433 (C:\Users\<usuario>\Documents\CICLO\.pgdata).
 ```
 
 O script confirmou PID, diretório e porta antes de reportar — o cluster **não** foi iniciado nem parado nesta etapa.

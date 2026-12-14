@@ -33,7 +33,7 @@ All verification requirements have been successfully completed:
 - LGPD documentada
 
 ### ✅ Relatório Final
-- **Caminho:** C:\Users\Lenovo Inc\Documents\CICLO\docs\RELATORIO-VERIFICACAO-FINAL.md
+- **Caminho:** docs/RELATORIO-VERIFICACAO-FINAL.md
 - **SHA-256:** 97B8AD98E92755B05F0684F57BF3B70CE4649E91ACE4A36C9EA1455636E3D466
 - **Arquivo novo autorizado:** Este é o único arquivo criado durante esta tarefa
 

@@ -1,8 +1,8 @@
 # Relatório de Auditoria Técnica Final — Ambiente de Testes do CICLO
 
 - **Data:** 11/12/2026
-- **Projeto:** `C:\Users\Lenovo Inc\Documents\CICLO`
-- **Backend:** `C:\Users\Lenovo Inc\Documents\CICLO\backend`
+- **Projeto:** raiz do repositório CICLO
+- **Backend:** `backend/` (relativo à raiz do repositório)
 - **Natureza:** auditoria independente, exclusivamente de leitura
 - **Único arquivo criado:** este relatório (autorizado no item 8 da tarefa)
 
@@ -37,7 +37,7 @@ Também foi verificada, sem exibir conteúdo sensível, a remoção dos BOMs UTF
 | PostgreSQL (binários) | `18.7` (`postgres`, `pg_ctl`) |
 | pg (driver) | `8.23.1` |
 | pg-connection-string | `2.14.1` |
-| Sistema | Windows, caminhos com espaços (`Lenovo Inc`, `Program Files`) |
+| Sistema | Windows, caminhos com espaços (conta de usuário e `Program Files`) |
 | Serviço global | `postgresql-x64-18` — `Stopped` / `Automatic` |
 
 Observação: o campo `engines.node` do `package.json` declara `>=26.0.0`, embora o ambiente validado seja Node 22 (achado BAIXO-05).
@@ -120,7 +120,7 @@ Diff: 4 linhas adicionadas.
 - **`stop`:** `pg_ctl -D <dataDir> -m fast stop`.
 - **`status`:** `pg_ctl -D <dataDir> status`.
 - **Proteção contra cluster errado:** exige `PG_VERSION` no diretório antes de qualquer ação e nunca usa `net stop`/serviço do Windows, portanto não toca no serviço global.
-- **Windows/caminhos com espaços:** usa `spawnSync` com array de argumentos (sem shell), o que trata corretamente `C:\Program Files\...` e `...\Lenovo Inc\...`. O fluxo start/stop/status foi exercitado na sessão anterior com sucesso nesses caminhos.
+- **Windows/caminhos com espaços:** usa `spawnSync` com array de argumentos (sem shell), o que trata corretamente `C:\Program Files\...` e `...\<usuario>\...`. O fluxo start/stop/status foi exercitado na sessão anterior com sucesso nesses caminhos.
 - **PID antigo/processo inexistente:** `pg_ctl status` decide; `start` com `postmaster.pid` obsoleto apenas emite aviso e inicia (comportamento observado anteriormente).
 - **Risco de encerrar outro cluster (achado MÉDIO-02):** `PGDATA_TEST` (linha 13) e `PGPORT_TEST` (linha 14) permitem apontar o script para **qualquer** diretório de dados e **qualquer** porta, sem validar que o alvo está dentro do projeto. Com `PGDATA_TEST` apontando para outro cluster válido, `stop` encerraria esse cluster; com `PGPORT_TEST=5432`, o cluster do CICLO subiria na porta proibida.
 - **Achado BAIXO-03:** `start` considera "ativo" qualquer servidor rodando naquele data dir. Como `postgresql.conf` **não define `port`** (padrão 5432) e a porta 5433 vem apenas de `postmaster.opts`, um start manual fora do script poderia rodar em 5432 e o script informaria erroneamente "ativo em 127.0.0.1:5433".
@@ -158,7 +158,7 @@ Consultas somente-leitura ao cluster em execução:
 
 | Item | Valor |
 |---|---|
-| `data_directory` | `C:/Users/Lenovo Inc/Documents/CICLO/.pgdata` |
+| `data_directory` | `C:/Users/<usuario>/Documents/CICLO/.pgdata` |
 | `port` | `5433` |
 | `listen_addresses` | `127.0.0.1` |
 | Bancos | `ciclo`, `ciclo_test`, `postgres`, `template0`, `template1` |

@@ -23,6 +23,7 @@ import {
 } from "./modules/payments/routes.js";
 import { rotasAdminEventos, rotasWebhooks } from "./modules/webhooks/routes.js";
 import { rotasAuditoria } from "./modules/audit/routes.js";
+import { rotasAdminFinanceiro } from "./modules/finance/routes.js";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const FRONTEND = path.join(RAIZ, "frontend");
@@ -112,6 +113,7 @@ export function criarApp() {
   app.use("/api/admin/clientes", rotasAdminClientes);
   app.use("/api/admin/assinaturas", rotasAdminAssinaturas);
   app.use("/api/admin/pagamentos", rotasAdminPagamentos);
+  app.use("/api/admin/financeiro", rotasAdminFinanceiro);
   app.use("/api/admin/eventos", rotasAdminEventos);
   app.use("/api/admin/auditoria", rotasAuditoria);
 

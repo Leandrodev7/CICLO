@@ -833,6 +833,10 @@ a:focus-visible {
 .tabela-area {
   overflow-x: auto;
 }
+.tabela-area:focus-visible {
+  outline: 3px solid #d1e2d9;
+  outline-offset: 2px;
+}
 
 .tabela {
   width: 100%;
@@ -1749,4 +1753,195 @@ dialog::backdrop { background: rgba(23,60,52,.48); }
   html { scroll-behavior: auto; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
   .spinner { animation-duration: 1.6s; }
+}
+
+/* Painel financeiro: filtros de período, indicadores e série mensal */
+.filtros-financeiro {
+  align-items: flex-end;
+  margin-bottom: 0;
+}
+.campo-filtro {
+  display: grid;
+  gap: 5px;
+}
+.campo-filtro label {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 650;
+}
+.campo-filtro .entrada,
+.campo-filtro .selecao {
+  width: 168px;
+  min-width: 168px;
+  min-height: 40px;
+  font-size: 13px;
+}
+.campo-filtro .entrada[type="number"] {
+  width: 112px;
+  min-width: 112px;
+}
+.filtros-financeiro .btn {
+  min-height: 40px;
+}
+.filtros-financeiro .dica {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+/* Quatro indicadores em linha; quebra em 2 e depois 1 coluna */
+.metricas-quatro {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.metricas-quatro .metrica {
+  border-right: 1px solid var(--line);
+  border-bottom: 0;
+}
+.metricas-quatro .metrica:last-child {
+  border-right: 0;
+}
+.metricas-quatro .metrica .valor {
+  font-size: clamp(24px, 2.1vw, 32px);
+}
+
+.grafico-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.legenda-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.amostra {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+.amostra-recebida {
+  background: var(--accent);
+}
+.amostra-prevista {
+  background: #c3d6cd;
+}
+
+/* Gráfico: SVG nativo, sem biblioteca; rola na horizontal em telas estreitas */
+.grafico-area {
+  overflow-x: auto;
+}
+.grafico-area:focus-visible {
+  outline: 3px solid #d1e2d9;
+  outline-offset: 2px;
+}
+.grafico {
+  display: block;
+  height: auto;
+}
+.grafico-grade {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.grafico-rotulo,
+.grafico-mes {
+  fill: var(--muted);
+  font-family: var(--font);
+  font-size: 11px;
+}
+.grafico-mes {
+  font-size: 10.5px;
+}
+.barra-recebida {
+  fill: var(--accent);
+}
+.barra-prevista {
+  fill: #c3d6cd;
+}
+
+@media (max-width: 1100px) {
+  .metricas-quatro {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .metricas-quatro .metrica {
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .metricas-quatro .metrica:nth-child(2n) {
+    border-right: 0;
+  }
+  .metricas-quatro .metrica:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+}
+
+@media (max-width: 620px) {
+  .metricas-quatro {
+    grid-template-columns: 1fr;
+  }
+  .metricas-quatro .metrica {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .metricas-quatro .metrica:last-child {
+    border-bottom: 0;
+  }
+  .filtros-financeiro {
+    align-items: stretch;
+  }
+  .filtros-financeiro .campo-filtro,
+  .filtros-financeiro .campo-filtro .entrada,
+  .filtros-financeiro .campo-filtro .selecao {
+    width: 100%;
+    min-width: 0;
+  }
+  .filtros-financeiro .btn {
+    width: 100%;
+  }
+  .painel-cabecalho .grafico-legenda {
+    width: 100%;
+  }
+}
+
+/* O bloco visual compartilhado redefiniu .app depois do breakpoint de 900px
+   que colapsava a grade; sem esta regra a barra lateral mantinha 252px fixos
+   e o conteúdo estourava a largura no celular. Reposta ao fim da cascata. */
+@media (max-width: 900px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .barra-lateral {
+    position: static;
+    height: auto;
+    padding: 12px 14px;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .nav {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .nav-titulo {
+    display: none;
+  }
+  .nav-link {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 38px;
+  }
+  .barra-rodape {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .usuario-resumo {
+    padding: 0;
+  }
 }

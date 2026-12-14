@@ -18,6 +18,10 @@
             <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M8 15v-4M12 15V7M16 15v-6"/></svg>
             Indicadores
           </button>
+          <button class="nav-link" type="button" data-secao="financeiro">
+            <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>
+            Financeiro
+          </button>
           <button class="nav-link" type="button" data-secao="planos">
             <svg class="nav-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
             Planos
@@ -66,6 +70,125 @@
         <section data-painel="indicadores">
           <div id="metricas" class="metricas">
             <div class="metrica"><p class="nome">Carregando…</p></div>
+          </div>
+        </section>
+
+        <section data-painel="financeiro" class="oculto">
+          <div class="pilha">
+            <div class="filtros filtros-financeiro" role="group" aria-label="Filtro de período">
+              <span class="campo-filtro">
+                <label for="financeiro-tipo">Período</label>
+                <select class="selecao" id="financeiro-tipo">
+                  <option value="mes">Mês</option>
+                  <option value="trimestre">Trimestre</option>
+                  <option value="ano">Ano</option>
+                  <option value="personalizado">Personalizado</option>
+                </select>
+              </span>
+              <span class="campo-filtro" data-campo-financeiro="mes">
+                <label for="financeiro-mes">Mês</label>
+                <input class="entrada" type="month" id="financeiro-mes" />
+              </span>
+              <span class="campo-filtro" data-campo-financeiro="trimestre">
+                <label for="financeiro-trimestre">Trimestre</label>
+                <select class="selecao" id="financeiro-trimestre">
+                  <option value="1">1º</option>
+                  <option value="2">2º</option>
+                  <option value="3">3º</option>
+                  <option value="4">4º</option>
+                </select>
+              </span>
+              <span class="campo-filtro" data-campo-financeiro="trimestre">
+                <label for="financeiro-ano-trimestre">Ano</label>
+                <input
+                  class="entrada"
+                  type="number"
+                  id="financeiro-ano-trimestre"
+                  min="2000"
+                  max="2100"
+                  step="1"
+                  inputmode="numeric"
+                />
+              </span>
+              <span class="campo-filtro" data-campo-financeiro="ano">
+                <label for="financeiro-ano">Ano</label>
+                <input
+                  class="entrada"
+                  type="number"
+                  id="financeiro-ano"
+                  min="2000"
+                  max="2100"
+                  step="1"
+                  inputmode="numeric"
+                />
+              </span>
+              <span class="campo-filtro" data-campo-financeiro="personalizado">
+                <label for="financeiro-inicio">De</label>
+                <input class="entrada" type="date" id="financeiro-inicio" />
+              </span>
+              <span class="campo-filtro" data-campo-financeiro="personalizado">
+                <label for="financeiro-fim">Até</label>
+                <input class="entrada" type="date" id="financeiro-fim" />
+              </span>
+              <button class="btn btn-pequeno" type="button" id="financeiro-aplicar">Aplicar</button>
+              <p class="dica" id="financeiro-periodo" role="status" aria-live="polite"></p>
+            </div>
+
+            <div id="financeiro-metricas" class="metricas metricas-quatro">
+              <div class="metrica"><p class="nome">Carregando…</p></div>
+            </div>
+
+            <div class="painel">
+              <div class="painel-cabecalho">
+                <div>
+                  <h3>Receita mensal</h3>
+                  <p>Valores confirmados e previstos, em reais.</p>
+                </div>
+                <div class="grafico-legenda" aria-hidden="true">
+                  <span class="legenda-item"><span class="amostra amostra-recebida"></span>Recebida</span>
+                  <span class="legenda-item"><span class="amostra amostra-prevista"></span>Prevista</span>
+                </div>
+              </div>
+              <div class="painel-corpo">
+                <div
+                  class="grafico-area"
+                  id="financeiro-grafico"
+                  role="img"
+                  tabindex="0"
+                  aria-label="Gráfico de receita mensal"
+                ></div>
+                <p class="dica oculto" id="financeiro-vazio">Sem movimentação no período selecionado.</p>
+              </div>
+            </div>
+
+            <div class="painel">
+              <div class="painel-cabecalho">
+                <div>
+                  <h3>Detalhamento mensal</h3>
+                  <p>Receita confirmada e prevista por mês.</p>
+                </div>
+              </div>
+              <div
+                class="tabela-area"
+                role="region"
+                tabindex="0"
+                aria-label="Detalhamento mensal da receita"
+              >
+                <table class="tabela">
+                  <caption class="somente-leitor">Receita mensal por mês</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Mês</th>
+                      <th scope="col" class="numero">Recebida</th>
+                      <th scope="col" class="numero">Prevista</th>
+                    </tr>
+                  </thead>
+                  <tbody id="financeiro-tabela">
+                    <tr><td colspan="3" class="vazio">Carregando…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </section>
 
