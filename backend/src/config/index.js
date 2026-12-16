@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+﻿import { randomBytes } from "node:crypto";
 import net from "node:net";
 import path from "node:path";
 import pg from "pg";
@@ -231,9 +231,9 @@ export function validarBancoDeTeste(databaseUrl = config.databaseUrl) {
   if (efetivo.porta === "5432") {
     throw new Error("Operacao bloqueada: a porta 5432 nao pode ser usada nos testes.");
   }
-  if (efetivo.porta !== "5433") {
+  if (efetivo.porta !== "55432") {
     throw new Error(
-      `Operacao bloqueada: o banco de teste dedicado usa a porta 5433, nao "${efetivo.porta || "padrao"}".`
+      `Operacao bloqueada: o banco de teste dedicado usa a porta 55432, nao "${efetivo.porta || "padrao"}".`
     );
   }
 
@@ -249,3 +249,4 @@ export function validarBancoDeTeste(databaseUrl = config.databaseUrl) {
 export function gerarSegredo() {
   return randomBytes(32).toString("hex");
 }
+

@@ -1,8 +1,9 @@
-﻿import { consultar } from "../../shared/db.js";
+import { consultar } from "../../shared/db.js";
 import { AppError, erroNaoAutenticado } from "../../shared/errors.js";
 import { COOKIE_SESSAO, lerCookies } from "../../shared/cookies.js";
 import { sha256 } from "../../shared/security.js";
 import { config } from "../../config/index.js";
+import { origemDaAplicacaoPermitida } from "../../shared/origin.js";
 
 async function carregarSessao(req) {
   const cookies = lerCookies(req.headers.cookie);
@@ -82,7 +83,7 @@ export function protegerCsrf(req, res, next) {
   if (!req.sessao) return next(); // rotas publicas (login, cadastro, checkout)
 
   const origem = req.get("origin");
-  if (origem && origem.replace(/\/+$/, "") !== config.appUrl) {
+  if (origem && !origemDaAplicacaoPermitida(origem, config.appUrl, config.producao)) {
     throw new AppError(403, "origem_invalida", "Origem da requisicao nao permitida.");
   }
 
@@ -103,7 +104,7 @@ export function protegerCsrf(req, res, next) {
 
 export function origemPermitida(req, res, next) {
   const origem = req.get("origin");
-  if (origem && origem.replace(/\/+$/, "") !== config.appUrl) {
+  if (origem && !origemDaAplicacaoPermitida(origem, config.appUrl, config.producao)) {
     return res.status(403).json({
       erro: { codigo: "origem_invalida", mensagem: "Origem nao permitida." },
     });

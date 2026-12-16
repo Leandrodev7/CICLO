@@ -7,7 +7,7 @@ async function confirmar() {
   if (!token) {
     mostrarAviso(
       aviso,
-      "Link de verificação incompleto. Abra o link enviado para o seu e-mail.",
+      "Link de verificação incompleto. Se um link de demonstração foi disponibilizado por este ambiente, abra-o; esta demonstração não envia e-mails automaticamente.",
       "erro"
     );
     return;
@@ -16,7 +16,7 @@ async function confirmar() {
   if (token === "exemplo-local") {
     mostrarAviso(
       aviso,
-      "Este é um link ilustrativo. Use o botão de confirmação dentro da sua conta.",
+      "Este é um link ilustrativo e não confirma o e-mail. Nesta demonstração o sistema não envia e-mails automaticamente: a confirmação depende de um link de demonstração disponibilizado por este ambiente. Sem esse link, a contratação de planos permanece bloqueada.",
       "atencao"
     );
     return;

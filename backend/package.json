@@ -21,10 +21,20 @@
     "db:test:start": "node scripts/postgres-test.mjs start",
     "db:test:stop": "node scripts/postgres-test.mjs stop",
     "db:test:status": "node scripts/postgres-test.mjs status"
+    ,"db:workers:migrate": "wrangler d1 migrations apply ciclo --local && wrangler d1 execute ciclo --local --file=../_seed_planos_demo.sql"
+    ,"db:workers:seed": "wrangler d1 execute ciclo --local --file=../_seed_planos_demo.sql"
+    ,"dev:workers": "wrangler dev --local"
+    ,"test:workers": "node scripts/test-workers.mjs"
   },
   "dependencies": {
+    "@noble/hashes": "^2.5.0",
     "argon2": "0.45.2",
     "express": "5.3.0",
+    "hono": "^5.0.3",
     "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "miniflare": "^5.20261208.1",
+    "wrangler": "^4.173.1"
   }
 }

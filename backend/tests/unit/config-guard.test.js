@@ -1,4 +1,4 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -12,29 +12,29 @@ const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 process.env.NODE_ENV = "test";
 process.env.SESSION_SECRET = "s".repeat(32);
 process.env.WEBHOOK_SECRET = "w".repeat(32);
-process.env.DATABASE_URL = "postgresql://usuario:senha@127.0.0.1:5433/ciclo_test";
+process.env.DATABASE_URL = "postgresql://usuario:senha@127.0.0.1:55432/ciclo_test";
 
 const { validarBancoDeTeste, config } = await import("../../src/config/index.js");
 
 function urlDeTeste(sufixo = "") {
-  return `postgresql://usuario:senha@127.0.0.1:5433/ciclo_test${sufixo}`;
+  return `postgresql://usuario:senha@127.0.0.1:55432/ciclo_test${sufixo}`;
 }
 
 test("aceita exatamente o host, porta e banco dedicados", () => {
   assert.deepEqual(validarBancoDeTeste(urlDeTeste()), {
     host: "127.0.0.1",
-    porta: "5433",
+    porta: "55432",
     banco: "ciclo_test",
   });
 });
 
 const alvosProibidos = [
   ["porta 5432", "postgresql://usuario:senha@127.0.0.1:5432/ciclo_test"],
-  ["banco ciclo (dev)", "postgresql://usuario:senha@127.0.0.1:5433/ciclo"],
-  ["banco postgres", "postgresql://usuario:senha@127.0.0.1:5433/postgres"],
-  ["host remoto", "postgresql://usuario:senha@remoto:5433/ciclo_test"],
-  ["localhost", "postgresql://usuario:senha@localhost:5433/ciclo_test"],
-  ["IPv6", "postgresql://usuario:senha@[::1]:5433/ciclo_test"],
+  ["banco ciclo (dev)", "postgresql://usuario:senha@127.0.0.1:55432/ciclo"],
+  ["banco postgres", "postgresql://usuario:senha@127.0.0.1:55432/postgres"],
+  ["host remoto", "postgresql://usuario:senha@remoto:55432/ciclo_test"],
+  ["localhost", "postgresql://usuario:senha@localhost:55432/ciclo_test"],
+  ["IPv6", "postgresql://usuario:senha@[::1]:55432/ciclo_test"],
   ["sem porta explicita", "postgresql://usuario:senha@127.0.0.1/ciclo_test"],
   ["porta alternativa", "postgresql://usuario:senha@127.0.0.1:6000/ciclo_test"],
 ];
@@ -68,7 +68,7 @@ test("rejeita URL invalida", () => {
 
 test("rejeita protocolo nao PostgreSQL", () => {
   assert.throws(
-    () => validarBancoDeTeste("mysql://usuario:senha@127.0.0.1:5433/ciclo_test"),
+    () => validarBancoDeTeste("mysql://usuario:senha@127.0.0.1:55432/ciclo_test"),
     /PostgreSQL/
   );
 });
@@ -85,7 +85,7 @@ test("exige NODE_ENV=test antes de validar o banco", () => {
     env: {
       ...process.env,
       NODE_ENV: "development",
-      DATABASE_URL: "postgresql://usuario:senha@127.0.0.1:5433/ciclo_test",
+      DATABASE_URL: "postgresql://usuario:senha@127.0.0.1:55432/ciclo_test",
       SESSION_SECRET: "s".repeat(32),
       WEBHOOK_SECRET: "w".repeat(32),
     },
@@ -100,7 +100,8 @@ test("config em modo de teste usa o alvo validado", () => {
   assert.equal(config.teste, true);
   assert.deepEqual(validarBancoDeTeste(), {
     host: "127.0.0.1",
-    porta: "5433",
+    porta: "55432",
     banco: "ciclo_test",
   });
 });
+

@@ -137,7 +137,7 @@ test("evento do provedor tem unicidade por provedor e identificador externo", as
       `INSERT INTO eventos_provedor (provedor, id_evento_externo, tipo, payload, assinatura_valida)
        VALUES ('simulator', 'evt_unico', 'payment.confirmed', '{}'::jsonb, true)`
     ),
-    /duplicate key|unique/i
+    (erro) => erro.code === "23505"
   );
 });
 
@@ -151,7 +151,7 @@ test("chave de idempotencia e unica por usuario", async () => {
       [admin.usuarioId]
     );
   await inserir();
-  await assert.rejects(inserir(), /duplicate key|unique/i);
+  await assert.rejects(inserir(), (erro) => erro.code === "23505");
 });
 
 test("constraints monetarias e referencias sao protegidas", async () => {

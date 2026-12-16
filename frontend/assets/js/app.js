@@ -117,7 +117,7 @@ function renderizarResumo(assinatura) {
       <div class="painel">
         <div class="vazio">
           <strong>Nenhuma assinatura em andamento</strong>
-          Escolha um plano para começar. A contratação gera a primeira cobrança.
+          Escolha um plano para começar. A contratação é apenas demonstrativa e não gera cobrança real.
           <div class="acoes">
             <button class="btn btn-primario" type="button" data-acao="ir-planos">Ver planos</button>
           </div>
@@ -129,13 +129,13 @@ function renderizarResumo(assinatura) {
     return;
   }
 
-  let notaPeriodo = "Renovação automática ao fim do período.";
+  let notaPeriodo = "Renovação simulada ao fim do período (sem cobrança real).";
   if (assinatura.situacao === "cancel_scheduled") {
     notaPeriodo = `Cancelamento agendado para ${formatarData(assinatura.periodo_fim)}.`;
   } else if (assinatura.situacao === "pending_checkout") {
-    notaPeriodo = "Aguardando a confirmação do primeiro pagamento.";
+    notaPeriodo = "Aguardando a confirmação do primeiro pagamento simulado.";
   } else if (assinatura.situacao === "past_due") {
-    notaPeriodo = "Regularize a cobrança em aberto para manter o acesso.";
+    notaPeriodo = "Regularize a cobrança simulada em aberto para manter o acesso demonstrativo.";
   }
 
   const acoes = [];
@@ -146,7 +146,7 @@ function renderizarResumo(assinatura) {
   }
   if (assinatura.pagamento_atual && ["pending", "overdue", "failed"].includes(assinatura.pagamento_atual.situacao)) {
     acoes.push(
-      `<button class="btn btn-primario" type="button" data-acao="pagar">Pagar cobrança em aberto</button>`
+      `<button class="btn btn-primario" type="button" data-acao="pagar">Pagar cobrança simulada</button>`
     );
   }
 
@@ -184,7 +184,7 @@ function renderizarProximaCobranca(assinatura) {
     pagamento && ["pending", "overdue", "failed"].includes(pagamento.situacao);
 
   if (!aberto) {
-    proximaCobranca.innerHTML = `<p class="vazio">Nenhuma cobrança em aberto.</p>`;
+    proximaCobranca.innerHTML = `<p class="vazio">Nenhuma cobrança simulada em aberto.</p>`;
     return;
   }
 
@@ -199,7 +199,7 @@ function renderizarProximaCobranca(assinatura) {
       <div class="item"><dt>Situação</dt><dd>${htmlStatus(pagamento.situacao)}</dd></div>
     </dl>
     <div class="acoes">
-      <button class="btn btn-primario" type="button" data-acao="pagar-cobranca">Pagar agora</button>
+      <button class="btn btn-primario" type="button" data-acao="pagar-cobranca">Pagar agora (simulado)</button>
     </div>`;
   proximaCobranca
     .querySelector("[data-acao='pagar-cobranca']")
@@ -217,7 +217,7 @@ async function carregarVisao() {
 
 async function cancelarAssinatura() {
   const confirmado = window.confirm(
-    "Cancelar a assinatura? Cobranças futuras serão canceladas e o acesso termina no fim do período."
+    "Cancelar a assinatura? As cobranças futuras simuladas serão canceladas e o acesso termina no fim do período, sem qualquer efeito financeiro real."
   );
   if (!confirmado) return;
 
@@ -226,7 +226,7 @@ async function cancelarAssinatura() {
     const mensagem = resposta.ja_agendado
       ? "O cancelamento já estava agendado."
       : resposta.assinatura.situacao === "canceled"
-        ? "Assinatura cancelada e cobrança pendente encerrada."
+        ? "Assinatura demonstrativa cancelada e cobrança simulada pendente encerrada."
         : `Cancelamento agendado para ${formatarData(resposta.assinatura.periodo_fim)}.`;
     mostrarAviso(avisoGlobal, mensagem, "sucesso");
     await carregarVisao();
@@ -237,7 +237,7 @@ async function cancelarAssinatura() {
 
 async function contratar(planoId, nomePlano, botao) {
   const confirmado = window.confirm(
-    `Contratar o plano "${nomePlano}"? A primeira cobrança será gerada agora.`
+    `Contratar o plano "${nomePlano}"? Isto é uma contratação demonstrativa: será gerada apenas uma cobrança simulada, sem cobrança real.`
   );
   if (!confirmado) return;
 
@@ -251,7 +251,7 @@ async function contratar(planoId, nomePlano, botao) {
       window.location.href = resposta.checkout.url;
       return;
     }
-    mostrarAviso(avisoGlobal, "Assinatura criada. Conclua a cobrança em aberto.", "sucesso");
+    mostrarAviso(avisoGlobal, "Assinatura demonstrativa criada. Conclua a cobrança simulada em aberto — nenhum pagamento real será feito.", "sucesso");
     ativar("pagamentos");
   } catch (erro) {
     ocuparBotao(botao, false);
@@ -316,7 +316,7 @@ function linhaPagamento(pagamento) {
   const acao = podePagar
     ? `<button class="btn btn-pequeno btn-primario" type="button" data-pagar="${esc(
         pagamento.id
-      )}">Pagar</button>`
+      )}">Pagar (simulado)</button>`
     : "—";
 
   return `
@@ -337,7 +337,7 @@ async function carregarPagamentos() {
   const { pagamentos } = await api("/api/pagamentos");
 
   if (pagamentos.length === 0) {
-    tabelaPagamentos.innerHTML = `<tr><td colspan="6" class="vazio"><strong>Nenhum pagamento registrado</strong>As cobranças aparecem aqui após a contratação de um plano.</td></tr>`;
+    tabelaPagamentos.innerHTML = `<tr><td colspan="6" class="vazio"><strong>Nenhum pagamento registrado</strong>As cobranças simuladas aparecem aqui após a contratação demonstrativa de um plano.</td></tr>`;
     return;
   }
 
@@ -408,45 +408,9 @@ function renderizarAvisoVerificacao() {
   avisoVerificacao.innerHTML = `
     <div>
       <strong>Confirme seu e-mail para contratar planos.</strong>
-      <span data-orientacao-dev></span>
-    </div>
-    <button class="btn btn-pequeno" type="button" data-reenviar-verificacao>Reenviar verificação (ambiente local)</button>`;
-  const orientacao = avisoVerificacao.querySelector("[data-orientacao-dev]");
-  orientacao.textContent =
-    "Em ambiente local, o link de verificação é gravado no servidor em .local-outbox/emails.jsonl. " +
-    "Abra o link completo desse arquivo no navegador; por segurança, o token não é exposto pela interface.";
+      <span>Esta demonstração pública não envia e-mails automaticamente. Se você já recebeu um link de verificação, abra-o para concluir a confirmação. Sem confirmação, a contratação de planos permanece bloqueada.</span>
+    </div>`;
   avisoVerificacao.classList.remove("oculto");
-  avisoVerificacao
-    .querySelector("[data-reenviar-verificacao]")
-    .addEventListener("click", (evento) => reenviarVerificacaoLocal(evento.currentTarget));
-}
-
-async function reenviarVerificacaoLocal(botao) {
-  ocuparBotao(botao, true, "Enviando…");
-  try {
-    await api("/api/auth/dev/reenviar-verificacao", {
-      metodo: "POST",
-      corpo: { email: perfil.usuario.email },
-    });
-    mostrarAviso(
-      avisoGlobal,
-      "E-mail de verificação simulado gerado. Consulte .local-outbox/emails.jsonl no servidor local e abra o link de verificação.",
-      "sucesso"
-    );
-  } catch (erro) {
-    if (erro.status === 404) {
-      mostrarAviso(
-        avisoGlobal,
-        "O reenvio automático não está disponível neste ambiente. Use o link de verificação recebido por e-mail.",
-        "atencao"
-      );
-      return;
-    }
-    mostrarAviso(avisoGlobal, descreverErro(erro), "erro");
-  } finally {
-    botao.disabled = false;
-    botao.textContent = "Reenviar verificação (ambiente local)";
-  }
 }
 
 botaoSair.addEventListener("click", async () => {

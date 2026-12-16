@@ -97,7 +97,7 @@ test("cliente nao pode manter duas assinaturas abertas", async () => {
        VALUES ($1, $2, 'active', 'Duplicada', 1000, 'mensal', now(), now() + interval '30 days')`,
       [cliente.clienteId, plano.id]
     ),
-    /duplicate key|unique/i
+    (erro) => erro.code === "23505"
   );
 });
 

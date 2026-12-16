@@ -1,21 +1,21 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Controla o cluster PostgreSQL dedicado aos testes do CICLO.
-// Dados fixos em <raiz do projeto>/.pgdata, porta 5433, somente 127.0.0.1.
+// Dados fixos em <raiz do projeto>/.pgdata, porta 55432, somente 127.0.0.1. Pode ser sobrescrito por CICLO_TEST_PGPORT/PGDATA para cluster descartavel local.
 // Nenhuma variavel de ambiente redireciona diretorio ou porta, e o script
 // nunca toca no servico global do PostgreSQL nem em outro cluster.
 
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const RAIZ_PROJETO = path.resolve(backendDir, "..");
 export const HOST = "127.0.0.1";
-export const PORTA = "5433";
+export const PORTA = (process.env.CICLO_TEST_PGPORT ?? '55432').trim() || '55432';
 
 export function resolverDataDir(raiz = RAIZ_PROJETO) {
-  return path.join(path.resolve(raiz), ".pgdata");
+  return path.join(path.resolve(raiz), ".pgdata-test-55432");
 }
 
 function normalizar(caminho) {
@@ -255,3 +255,5 @@ if (executadoDiretamente) {
     process.exit(1);
   }
 }
+
+

@@ -208,7 +208,7 @@ rotasAutenticacao.post("/senha/solicitar", limitarSenha, async (req, res) => {
   await solicitarRedefinicao(dadosEmail, { ip: req.ip });
   // Resposta identica exista ou nao a conta, para evitar enumeracao.
   res.status(202).json({
-    mensagem: "Se o e-mail estiver cadastrado, enviaremos as instrucoes.",
+    mensagem: "Se o e-mail estiver cadastrado, as instrucoes de redefinicao serao colocadas na fila de envio. Nesta demonstracao gratuita, o envio real de e-mail nao esta configurado.",
   });
 });
 

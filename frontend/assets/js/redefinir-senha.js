@@ -9,6 +9,7 @@ import {
 
 const blocoSolicitar = document.getElementById("bloco-solicitar");
 const blocoRedefinir = document.getElementById("bloco-redefinir");
+const blocoSemToken = document.getElementById("bloco-sem-token");
 const formSolicitar = document.getElementById("form-solicitar");
 const formRedefinir = document.getElementById("form-redefinir");
 const avisoSolicitar = document.getElementById("aviso-solicitar");
@@ -23,14 +24,22 @@ const token = parametroUrl("token");
 
 function modoSolicitar() {
   blocoRedefinir.classList.add("oculto");
+  blocoSemToken?.classList.add("oculto");
   blocoSolicitar.classList.remove("oculto");
   campoEmail.focus();
 }
 
 function modoRedefinir() {
   blocoSolicitar.classList.add("oculto");
+  blocoSemToken?.classList.add("oculto");
   blocoRedefinir.classList.remove("oculto");
   campoSenha.focus();
+}
+
+function modoSemToken() {
+  blocoSolicitar.classList.add("oculto");
+  blocoRedefinir.classList.add("oculto");
+  blocoSemToken?.classList.remove("oculto");
 }
 
 async function solicitar() {
@@ -53,12 +62,11 @@ async function solicitar() {
     });
     mostrarAviso(avisoSolicitar, resposta.mensagem, "sucesso");
 
-    // Ambiente local: o link e gravado no servidor (.local-outbox/emails.jsonl).
-    // Por seguranca, o token nao e buscado nem exposto pela interface.
-    atalhoLocal.dataset.tipo = "info";
+    // Demonstração pública: envio real de e-mail não está disponível.
+    atalhoLocal.dataset.tipo = "atencao";
     atalhoLocal.textContent =
-      "Ambiente local: consulte .local-outbox/emails.jsonl no servidor e abra o link completo de redefinição. " +
-      "Por segurança, o token não é exibido nesta tela.";
+      "Demonstração pública: o envio real de e-mail não está disponível neste ambiente. " +
+      "A solicitação foi registrada com resposta genérica por segurança; nenhum e-mail será enviado automaticamente.";
     atalhoLocal.classList.remove("oculto");
   } catch (erro) {
     mostrarAviso(avisoSolicitar, descreverErro(erro), "erro");
@@ -117,8 +125,10 @@ formRedefinir.addEventListener("submit", (evento) => {
   redefinir();
 });
 
-if (token) {
+if (token && token.length >= 20) {
   modoRedefinir();
+} else if (token) {
+  modoSemToken();
 } else {
   modoSolicitar();
 }

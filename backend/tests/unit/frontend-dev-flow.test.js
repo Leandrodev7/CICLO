@@ -25,16 +25,21 @@ test("frontend nao chama endpoint de outbox removido", () => {
   }
 });
 
-test("fluxos locais orientam sem expor token no navegador", () => {
+test("fluxos publicos orientam sem expor token nem simular envio", () => {
   const app = ler("frontend/assets/js/app.js");
   const redefinir = ler("frontend/assets/js/redefinir-senha.js");
 
-  assert.match(app, /emails\.jsonl/);
-  assert.match(app, /reenviar-verificacao/);
+  assert.doesNotMatch(app, /emails\.jsonl/);
+  assert.doesNotMatch(app, /reenviar-verificacao/);
+  assert.match(app, /não envia e-mails automaticamente/);
   assert.doesNotMatch(app, /searchParams\.get\("token"\)/);
   assert.doesNotMatch(app, /Confirmar e-mail \(simulado\)/);
 
-  assert.match(redefinir, /emails\.jsonl/);
+  assert.doesNotMatch(redefinir, /emails\.jsonl/);
+  assert.match(redefinir, /envio real de e-mail não está disponível/);
+  assert.match(redefinir, /token\.length >= 20/);
+  assert.match(redefinir, /bloco-sem-token/);
+  assert.match(ler("frontend/redefinir-senha.html"), /id="bloco-sem-token"/);
   assert.doesNotMatch(redefinir, /searchParams\.get\("token"\)/);
   assert.doesNotMatch(redefinir, /Abrir link de redefinição \(simulado\)/);
 });

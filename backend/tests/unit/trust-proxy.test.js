@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 
 process.env.NODE_ENV = "test";
-process.env.DATABASE_URL = "postgresql://usuario:senha@127.0.0.1:5433/ciclo_test";
+process.env.DATABASE_URL = "postgresql://usuario:senha@127.0.0.1:55432/ciclo_test";
 process.env.SESSION_SECRET = "s".repeat(32);
 process.env.WEBHOOK_SECRET = "w".repeat(32);
 process.env.PAYMENT_PROVIDER = "simulator";
@@ -26,3 +26,4 @@ test("trust proxy rejeita valores permissivos ou invalidos", () => {
     assert.throws(() => normalizarTrustProxy(valor), /TRUST_PROXY invalido/);
   }
 });
+

@@ -1,0 +1,23 @@
+﻿name = "ciclo"
+main = "src/worker.js"
+compatibility_date = "2026-12-14"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ciclo"
+database_id = "8c86857d-e647-4c8f-9016-9920a00e017a"
+
+[assets]
+directory = "../frontend"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[vars]
+NODE_ENV = "production"
+APP_URL = "https://ciclo.leandromassuquetto.workers.dev"
+
+[triggers]
+crons = ["0 * * * *"]
+
+

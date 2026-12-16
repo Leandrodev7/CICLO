@@ -50,7 +50,7 @@ function executarMailer({ ambiente, mailMode, falhaSimulada = false }) {
     ...process.env,
     NODE_ENV: ambiente,
     APP_URL: "https://ciclo.example",
-    DATABASE_URL: "postgresql://usuario:senha@127.0.0.1:5433/ciclo_test",
+    DATABASE_URL: "postgresql://usuario:senha@127.0.0.1:55432/ciclo_test",
     SESSION_SECRET: "s".repeat(32),
     WEBHOOK_SECRET: "w".repeat(32),
     MAIL_MODE: mailMode,
@@ -157,3 +157,4 @@ test("falha de envio simulada nao grava arquivo nem expoe o token", () => {
   assert.equal(existsSync(r.outbox), false);
   assert.equal(r.saida.includes(LINK_SECRETO), false);
 });
+

@@ -1,4 +1,4 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -17,7 +17,7 @@ const moduloConfig = pathToFileURL(path.join(backendDir, "src", "config", "index
 
 // Em producao o pg faz primeiro o SSLRequest do protocolo PostgreSQL e so
 // depois o handshake TLS. Por isso os testes de ponta a ponta usam o cluster
-// descartavel (.pgdata, 127.0.0.1:5433) com ssl = on e certificado autoassinado
+// descartavel (.pgdata-test-55432, 127.0.0.1:55432) com ssl = on e certificado autoassinado
 // gerado sem CA publica.
 function urlDeTesteComHostLocal() {
   const bruta = process.env.DATABASE_URL;
@@ -32,7 +32,7 @@ function urlDeTesteComHostLocal() {
 }
 
 function lerCertificadoDoCluster() {
-  const arquivo = path.join(raizProjeto, ".pgdata", "server.crt");
+  const arquivo = path.join(raizProjeto, ".pgdata-test-55432", "server.crt");
   return existsSync(arquivo) ? readFileSync(arquivo, "utf8") : null;
 }
 
@@ -49,7 +49,7 @@ async function ambienteTls() {
 
   const certificado = lerCertificadoDoCluster();
   if (!certificado) {
-    estadoTls = { disponivel: false, motivo: "certificado do cluster ausente (.pgdata/server.crt)" };
+    estadoTls = { disponivel: false, motivo: "certificado do cluster ausente (.pgdata-test-55432/server.crt)" };
     return estadoTls;
   }
 
@@ -155,12 +155,12 @@ test("producao recusa protocolo nao PostgreSQL e URL invalida", () => {
 test("fora de producao mantem a conexao local sem TLS", () => {
   for (const ambiente of ["development", "test"]) {
     assert.equal(
-      exigirSslVerificado("postgresql://usuario:senha@127.0.0.1:5433/ciclo_test", ambiente),
+      exigirSslVerificado("postgresql://usuario:senha@127.0.0.1:55432/ciclo_test", ambiente),
       null
     );
     assert.deepEqual(
-      montarConfiguracaoBanco("postgresql://usuario:senha@127.0.0.1:5433/ciclo_test", ambiente),
-      { connectionString: "postgresql://usuario:senha@127.0.0.1:5433/ciclo_test" }
+      montarConfiguracaoBanco("postgresql://usuario:senha@127.0.0.1:55432/ciclo_test", ambiente),
+      { connectionString: "postgresql://usuario:senha@127.0.0.1:55432/ciclo_test" }
     );
   }
 });
@@ -305,3 +305,4 @@ test("db.js em producao usa ssl explicito e falha contra certificado invalido", 
   assert.doesNotMatch(resultado.stdout, /CONECTOU/);
   assert.match(resultado.stderr, /self.signed|certificate|CERT/i);
 });
+

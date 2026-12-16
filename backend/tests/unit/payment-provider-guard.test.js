@@ -1,4 +1,4 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -20,7 +20,7 @@ function validarComProvedor(provedor) {
     env: {
       ...process.env,
       NODE_ENV: "test",
-      DATABASE_URL: "postgresql://usuario:senha@127.0.0.1:5433/ciclo_test",
+      DATABASE_URL: "postgresql://usuario:senha@127.0.0.1:55432/ciclo_test",
       SESSION_SECRET: "s".repeat(32),
       WEBHOOK_SECRET: "w".repeat(32),
       PAYMENT_PROVIDER: provedor,
@@ -91,3 +91,4 @@ test("em producao o simulador fica desabilitado mesmo antes da rota", () => {
   assert.equal(resultado.status, 0, resultado.stderr);
   assert.equal(resultado.stdout.trim(), "false");
 });
+
