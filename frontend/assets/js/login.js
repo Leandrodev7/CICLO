@@ -22,7 +22,7 @@ function destinoSeguro(papel) {
   const padrao = papel === "admin" ? "/admin" : "/app";
   const alvo = parametroUrl("retorno");
   if (!alvo || !alvo.startsWith("/") || alvo.startsWith("//")) return padrao;
-  if (alvo.startsWith("/entrar")) return padrao;
+  if (alvo === "/" || alvo.startsWith("/entrar")) return padrao;
   if (papel === "admin") return alvo.startsWith("/admin") ? alvo : padrao;
   return alvo.startsWith("/admin") ? padrao : alvo;
 }

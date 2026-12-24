@@ -139,11 +139,11 @@ function periodo(inicio, fim) {
 
 function tratarErro(erro) {
   if (erro.status === 401) {
-    window.location.replace("/entrar");
+    window.location.replace("/");
     return;
   }
   if (erro.codigo === "mfa_pendente") {
-    window.location.replace("/entrar?mfa=1");
+    window.location.replace("/");
     return;
   }
   mostrarAviso(avisoGlobal, descreverErro(erro), "erro");
@@ -803,7 +803,7 @@ botaoSair.addEventListener("click", async () => {
   } catch {
     // Sessão pode já ter expirado.
   }
-  window.location.replace("/entrar");
+  window.location.replace("/");
 });
 
 for (const botao of document.querySelectorAll(".nav-link[data-secao]")) {

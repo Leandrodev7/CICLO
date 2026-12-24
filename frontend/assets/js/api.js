@@ -171,7 +171,7 @@ export async function exigirSessao(papel) {
   } catch (erro) {
     if (erro.status === 401) {
       const retorno = encodeURIComponent(window.location.pathname + window.location.search);
-      window.location.replace(`/entrar?retorno=${retorno}`);
+      window.location.replace(`/?retorno=${retorno}`);
     }
     throw erro;
   }

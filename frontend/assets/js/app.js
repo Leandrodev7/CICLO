@@ -76,7 +76,7 @@ function cicloTexto(periodicidade) {
 
 function tratarErro(erro) {
   if (erro.status === 401) {
-    window.location.replace("/entrar");
+    window.location.replace("/");
     return;
   }
   mostrarAviso(avisoGlobal, descreverErro(erro), "erro");
@@ -390,7 +390,7 @@ formPerfil.addEventListener("submit", async (evento) => {
     usuarioNome.textContent = cliente.nome_completo;
   } catch (erro) {
     if (erro.status === 401) {
-      window.location.replace("/entrar");
+      window.location.replace("/");
       return;
     }
     mostrarAviso(avisoPerfil, descreverErro(erro), "erro");
@@ -419,7 +419,7 @@ botaoSair.addEventListener("click", async () => {
   } catch {
     // Sessão pode já ter expirado.
   }
-  window.location.replace("/entrar");
+  window.location.replace("/");
 });
 
 for (const botao of document.querySelectorAll(".nav-link[data-secao]")) {
